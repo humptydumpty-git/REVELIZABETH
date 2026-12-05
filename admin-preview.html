@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f3f5f2">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="description" content="Publisher dashboard concept for Elizabeth's website; no real uploads or orders are connected.">
+    <title>Publisher Dashboard Concept — Elizabeth</title>
+    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/admin.css">
+    <script src="/admin.js" defer></script>
+  </head>
+  <body class="admin-body">
+    <a class="skip-link" href="#admin-main">Skip to dashboard content</a>
+    <div class="admin-ribbon"><span></span> Dashboard concept · sample data only · no login, uploads or orders are connected</div>
+
+    <div class="admin-app">
+      <aside class="admin-sidebar" id="admin-sidebar">
+        <a class="admin-brand" href="/" aria-label="Elizabeth website concept, return to public site">
+          <span class="brand__mark" aria-hidden="true">E</span>
+          <span><strong>Elizabeth</strong><small>Publisher studio</small></span>
+        </a>
+        <div class="admin-workspace-label">WORKSPACE</div>
+        <nav class="admin-nav" aria-label="Dashboard navigation">
+          <button type="button" class="admin-nav__item" data-admin-nav="Overview"><span class="admin-nav__icon" aria-hidden="true">⌂</span>Overview</button>
+          <button type="button" class="admin-nav__item is-active" data-admin-nav="Books"><span class="admin-nav__icon" aria-hidden="true">▤</span>Books<span class="admin-nav__count">03</span></button>
+          <button type="button" class="admin-nav__item" data-admin-nav="Articles"><span class="admin-nav__icon" aria-hidden="true">▧</span>Articles</button>
+          <button type="button" class="admin-nav__item" data-admin-nav="Story & milestones"><span class="admin-nav__icon" aria-hidden="true">◷</span>Story &amp; milestones</button>
+          <button type="button" class="admin-nav__item" data-admin-nav="Orders"><span class="admin-nav__icon" aria-hidden="true">♧</span>Orders</button>
+        </nav>
+        <div class="admin-sidebar__bottom">
+          <button type="button" class="admin-nav__item" data-admin-nav="Settings"><span class="admin-nav__icon" aria-hidden="true">⚙</span>Settings</button>
+          <div class="admin-profile">
+            <span class="admin-profile__avatar">E</span>
+            <span><strong>Elizabeth</strong><small>Owner · demo only</small></span>
+            <span class="admin-profile__dots" aria-hidden="true">···</span>
+          </div>
+          <a href="/" class="admin-back-link">← Back to website concept</a>
+        </div>
+      </aside>
+
+      <main class="admin-main" id="admin-main">
+        <header class="admin-topbar">
+          <button class="admin-mobile-toggle" type="button" aria-expanded="false" aria-controls="admin-sidebar" aria-label="Open dashboard menu"><span></span><span></span></button>
+          <div class="admin-breadcrumb"><span>Publisher studio</span><b aria-hidden="true">/</b><strong>Books</strong></div>
+          <div class="admin-topbar__right"><span class="admin-environment"><i></i>Prototype environment</span><a href="/" class="admin-view-site">View public site <span aria-hidden="true">↗</span></a></div>
+        </header>
+
+        <div class="admin-content">
+          <section class="admin-page-heading">
+            <div>
+              <p class="admin-eyebrow">CONTENT MANAGEMENT</p>
+              <h1>Books &amp; products</h1>
+              <p class="admin-page-intro">Manage titles, formats and pricing. A real book file remains private until a verified order grants access.</p>
+            </div>
+            <button type="button" class="button button--dark admin-add-button" id="open-upload"><span aria-hidden="true">＋</span> Add a book</button>
+          </section>
+
+          <section class="admin-stat-grid" aria-label="Sample dashboard status">
+            <article class="admin-stat-card"><span class="admin-stat-label">SAMPLE LISTINGS</span><strong>03</strong><small>Illustrative products only</small><span class="admin-stat-icon" aria-hidden="true">▤</span></article>
+            <article class="admin-stat-card"><span class="admin-stat-label">PAYMENTS</span><strong class="admin-stat-status">Not connected</strong><small>Provider setup required</small><span class="admin-stat-icon admin-stat-icon--gold" aria-hidden="true">↗</span></article>
+            <article class="admin-stat-card"><span class="admin-stat-label">PRIVATE FILES</span><strong class="admin-stat-status">Not configured</strong><small>No book files are stored here</small><span class="admin-stat-icon admin-stat-icon--clay" aria-hidden="true">▧</span></article>
+          </section>
+
+          <section class="admin-workspace">
+            <div class="admin-library">
+              <div class="admin-panel-heading">
+                <div><h2>Book library</h2><p>Sample records for layout exploration</p></div>
+                <label class="admin-search"><span class="admin-search__icon" aria-hidden="true">⌕</span><span class="sr-only">Search sample books</span><input id="book-search" type="search" placeholder="Search books…"></label>
+              </div>
+
+              <div class="admin-table-wrap">
+                <table class="admin-table">
+                  <thead><tr><th scope="col">TITLE</th><th scope="col">FORMAT</th><th scope="col">PRICE EXAMPLES</th><th scope="col">STATUS</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+                  <tbody id="book-table-body">
+                    <tr data-book-row data-search="a journey held by grace ebook digital">
+                      <td><div class="admin-product"><span class="admin-cover admin-cover--green" aria-hidden="true">✳</span><span><strong>A Journey Held by Grace</strong><small>Sample title · 01</small></span></div></td>
+                      <td><span class="admin-format">E-book</span></td>
+                      <td><span class="admin-price">US$ 12.00</span><small class="admin-price-sub">GH₵ 150.00</small></td>
+                      <td><span class="admin-status admin-status--sample"><i></i>Sample</span></td>
+                      <td><button type="button" class="admin-row-action" data-edit-book="grace" aria-label="Preview A Journey Held by Grace record">···</button></td>
+                    </tr>
+                    <tr data-book-row data-search="rooted in purpose paperback print">
+                      <td><div class="admin-product"><span class="admin-cover admin-cover--clay" aria-hidden="true">✳</span><span><strong>Rooted in Purpose</strong><small>Sample title · 02</small></span></div></td>
+                      <td><span class="admin-format">Paperback</span></td>
+                      <td><span class="admin-price">US$ 18.00</span><small class="admin-price-sub">GH₵ 220.00</small></td>
+                      <td><span class="admin-status admin-status--sample"><i></i>Sample</span></td>
+                      <td><button type="button" class="admin-row-action" data-edit-book="rooted" aria-label="Preview Rooted in Purpose record">···</button></td>
+                    </tr>
+                    <tr data-book-row data-search="prayers for the journey devotional ebook digital">
+                      <td><div class="admin-product"><span class="admin-cover admin-cover--blue" aria-hidden="true">✳</span><span><strong>Prayers for the Journey</strong><small>Sample title · 03</small></span></div></td>
+                      <td><span class="admin-format">Digital devotional</span></td>
+                      <td><span class="admin-price">US$ 9.00</span><small class="admin-price-sub">GH₵ 110.00</small></td>
+                      <td><span class="admin-status admin-status--sample"><i></i>Sample</span></td>
+                      <td><button type="button" class="admin-row-action" data-edit-book="prayers" aria-label="Preview Prayers for the Journey record">···</button></td>
+                    </tr>
+                  </tbody>
+                </table>
+                <p class="admin-empty-state" id="book-empty" hidden>No sample books match that search.</p>
+              </div>
+              <div class="admin-table-footer"><span>Showing <strong id="visible-count">3</strong> sample listings</span><span>Example prices are not converted or final</span></div>
+            </div>
+
+            <aside class="admin-side-panel" aria-label="Publishing guidance">
+              <div class="admin-checklist-card">
+                <div class="admin-card-kicker"><span class="admin-card-kicker__icon" aria-hidden="true">✦</span> BEFORE PUBLISHING</div>
+                <h2>Publishing checklist</h2>
+                <p>Confirm these items for every book before it goes live.</p>
+                <ul class="admin-checklist">
+                  <li><span class="check-empty" aria-hidden="true"></span><span><strong>Approved book details</strong><small>Final title, description and author credit</small></span></li>
+                  <li><span class="check-empty" aria-hidden="true"></span><span><strong>Cover &amp; publication rights</strong><small>Client-approved image and usage rights</small></span></li>
+                  <li><span class="check-empty" aria-hidden="true"></span><span><strong>Market-specific pricing</strong><small>Confirm USD/GHS and seller eligibility</small></span></li>
+                  <li><span class="check-empty" aria-hidden="true"></span><span><strong>Secure delivery tested</strong><small>Private file and paid-order access</small></span></li>
+                </ul>
+                <a href="/docs/design-brief.md" class="admin-help-link">Review the system brief <span aria-hidden="true">↗</span></a>
+              </div>
+              <div class="admin-security-card">
+                <span class="admin-security-card__icon" aria-hidden="true">⌑</span>
+                <div><strong>Private file delivery</strong><p>In production, e-books belong in private storage. Only a verified, paid order should receive a short-lived download link.</p></div>
+              </div>
+            </aside>
+          </section>
+
+          <div class="admin-footer-note"><span class="admin-footer-dot"></span> This is a design preview, not a secure admin area. No login, database, uploads or payments are active.</div>
+        </div>
+      </main>
+    </div>
+
+    <dialog class="admin-dialog" id="admin-dialog" aria-labelledby="admin-dialog-title">
+      <div class="admin-dialog__panel">
+        <button type="button" class="admin-dialog__close" aria-label="Close dialog">×</button>
+        <p class="admin-eyebrow" id="admin-dialog-eyebrow">BOOK MANAGEMENT</p>
+        <h2 id="admin-dialog-title">Add a book</h2>
+        <p class="admin-dialog__intro">This form demonstrates the proposed publishing workflow. It does not upload or save information.</p>
+        <form id="book-form">
+          <label class="admin-field"><span>Book title</span><input name="title" type="text" placeholder="Enter the approved title"></label>
+          <div class="admin-field-row">
+            <label class="admin-field"><span>Format</span><select name="format"><option>E-book</option><option>Paperback</option><option>Hardcover</option><option>Other</option></select></label>
+            <label class="admin-field"><span>Language</span><select name="language"><option>English</option><option>Other</option></select></label>
+          </div>
+          <label class="admin-field"><span>Short description</span><textarea name="description" rows="3" placeholder="A short, approved summary"></textarea></label>
+          <div class="admin-field-row">
+            <label class="admin-field"><span>Cover image <small>optional demo</small></span><input name="cover" type="file" accept="image/*"></label>
+            <label class="admin-field"><span>Digital book file <small>private in production</small></span><input name="ebook" type="file" accept=".pdf,.epub,application/pdf"></label>
+          </div>
+          <fieldset class="admin-price-fields"><legend>Example market prices</legend><label class="admin-field"><span>United States · USD</span><div class="admin-input-prefix"><span>US$</span><input name="usd" type="number" min="0" step="0.01" placeholder="0.00"></div></label><label class="admin-field"><span>Ghana · GHS</span><div class="admin-input-prefix"><span>GH₵</span><input name="ghs" type="number" min="0" step="0.01" placeholder="0.00"></div></label></fieldset>
+          <p class="admin-form-feedback" id="book-form-feedback" aria-live="polite"></p>
+          <div class="admin-form-actions"><button type="button" class="admin-cancel">Cancel</button><button type="submit" class="button button--dark">Save sample book <span aria-hidden="true">→</span></button></div>
+        </form>
+      </div>
+    </dialog>
+  </body>
+</html>
