@@ -1,0 +1,187 @@
+import { configured, supabase, recoveryLink } from './client.js';
+const $ = selector => document.querySelector(selector);
+const login = $('#login-panel');
+const workspace = $('#workspace');
+const form = $('#editor-form');
+const feedback = $('#feedback');
+let articles = [];
+let currentId = null;
+let dirty = false;
+function message(text, error = false) { feedback.textContent = text; feedback.classList.toggle('error', error); }
+function canDiscard() { return !dirty || window.confirm('You have unsaved changes. Discard them?'); }
+function resetEditor() {
+  form.reset(); currentId = null; dirty = false;
+  form.hidden = true; $('#editor-empty').hidden = false;
+  renderList();
+}
+function openEditor(article = null) {
+  if (!canDiscard()) return;
+  form.reset(); currentId = article?.id || null; dirty = false;
+  $('#editor-empty').hidden = true; form.hidden = false;
+  $('#article-title-input').value = article?.title || '';
+  $('#category').value = article?.category || 'Theological Articles';
+  $('#excerpt').value = article?.excerpt || '';
+  $('#body').value = article?.body || '';
+  $('#editor-status').textContent = article ? (article.published ? 'PUBLISHED ARTICLE' : 'DRAFT ARTICLE') : 'NEW ARTICLE';
+  $('#editor-heading').textContent = article ? 'Edit article' : 'Write an article';
+  $('#delete-article').hidden = !article;
+  $('#publish').textContent = article?.published ? 'Update published article ↗' : 'Publish article ↗';
+  $('#save-draft').textContent = article?.published ? 'Unpublish & save draft' : 'Save as draft';
+  message(''); renderList();
+  $('#article-title-input').focus();
+}
+function renderList() {
+  const list = $('#article-list-admin'); list.replaceChildren();
+  $('#article-count').textContent = String(articles.length);
+  $('#library-empty').hidden = articles.length > 0;
+  articles.forEach(article => {
+    const button = document.createElement('button'); button.type = 'button';
+    button.className = 'library-item' + (article.id === currentId ? ' active' : '');
+    const title = document.createElement('strong'); title.textContent = article.title;
+    const status = document.createElement('small'); status.textContent = `${article.published ? 'PUBLISHED' : 'DRAFT'} · ${article.category}`;
+    button.append(title, status); button.addEventListener('click', () => openEditor(article)); list.append(button);
+  });
+}
+async function loadArticles() {
+  const { data, error } = await supabase.from('ministry_articles').select('*').order('updated_at', { ascending: false });
+  if (error) throw error;
+  articles = data; renderList();
+}
+const resetPanel = $('#reset-panel');
+const changePanel = $('#change-panel');
+let recoveryMode = recoveryLink || sessionStorage.getItem('ministry-password-recovery') === 'yes';
+if (recoveryLink) sessionStorage.setItem('ministry-password-recovery', 'yes');
+function showPanel(panel) {
+  [login, resetPanel, changePanel, workspace].forEach(item => { item.hidden = item !== panel; });
+}
+async function showWorkspace() {
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError || !sessionData.session) {
+    if (recoveryMode) {
+      recoveryMode = false; sessionStorage.removeItem('ministry-password-recovery');
+      message('The reset link is invalid or expired. Please request a new one.', true);
+    }
+    showPanel(login); $('#signout').hidden = true; return;
+  }
+  const { data: status, error } = await supabase.rpc('ministry_editor_status');
+  if (error) {
+    showPanel(login); $('#signout').hidden = false;
+    message('Could not verify editor access. Please try again.', true); return;
+  }
+  if (status === 'unauthorized') {
+    await supabase.auth.signOut({ scope: 'local' });
+    recoveryMode = false; sessionStorage.removeItem('ministry-password-recovery');
+    showPanel(login); $('#signout').hidden = true;
+    message('This account does not have editor access. Contact the ministry administrator.', true); return;
+  }
+  if (recoveryMode || status === 'password_change_required') {
+    $('#change-description').textContent = recoveryMode ? 'Choose a new password for your account.' : 'Before entering the studio for the first time, choose a new password that only you know.';
+    showPanel(changePanel); $('#signout').hidden = false; message(''); return;
+  }
+  if (status !== 'ready') { showPanel(login); message('Could not verify editor access. Please contact the administrator.', true); return; }
+  try {
+    await loadArticles();
+    showPanel(workspace); $('#signout').hidden = false;
+    message('');
+  } catch { showPanel(login); $('#signout').hidden = false; message('Could not load articles. Check the publishing service setup and try again.', true); }
+}
+if (!configured) $('#setup-notice').hidden = false;
+else {
+  supabase.auth.onAuthStateChange((event) => {
+    if (event === 'PASSWORD_RECOVERY') {
+      recoveryMode = true; sessionStorage.setItem('ministry-password-recovery', 'yes');
+      setTimeout(() => showWorkspace().catch(() => message('Could not verify the reset link. Please request another.', true)), 0);
+    }
+  });
+  showWorkspace().catch(() => { showPanel(login); message('Could not connect to the publishing service. Please try again.', true); });
+}
+$('#login-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector('button'); button.disabled = true; message('Signing in…');
+  try {
+    const { error } = await supabase.auth.signInWithPassword({ email: $('#email').value.trim(), password: $('#password').value });
+    $('#password').value = '';
+    if (error) { message('Sign-in failed. Check your details or contact the administrator.', true); return; }
+    await showWorkspace();
+  } catch { message('Could not connect. Please try again.', true); }
+  finally { button.disabled = false; }
+});
+$('#forgot-password').addEventListener('click', () => { $('#reset-email').value = $('#email').value; showPanel(resetPanel); message(''); });
+$('#back-to-login').addEventListener('click', () => { showPanel(login); message(''); });
+$('#reset-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector('button'); button.disabled = true; message('Requesting a reset link…');
+  try {
+    const redirectTo = new URL('admin-preview.html', window.location.href.split('?')[0].split('#')[0]).href;
+    const { error } = await supabase.auth.resetPasswordForEmail($('#reset-email').value.trim(), { redirectTo });
+    if (error) throw error;
+    message('If the account is eligible, a reset link has been requested. Check your inbox and spam folder.');
+  } catch { message('Could not request a reset link. Please try again later or contact the administrator.', true); }
+  finally { button.disabled = false; }
+});
+$('#change-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const password = $('#new-password').value;
+  if (password.length < 12) { message('Use at least 12 characters.', true); return; }
+  if (password !== $('#confirm-password').value) { message('The passwords do not match.', true); return; }
+  const button = event.currentTarget.querySelector('button'); button.disabled = true; message('Changing password…');
+  try {
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) throw error;
+    event.currentTarget.reset();
+    recoveryMode = false; sessionStorage.removeItem('ministry-password-recovery');
+    const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
+    if (signOutError) { message('Password changed, but sign-out failed. Please sign out and sign in again.', true); return; }
+    showPanel(login); $('#signout').hidden = true; message('Password changed. Please sign in with your new password.');
+  } catch { message('Could not change your password. Try a different password or request a new reset link.', true); }
+  finally { button.disabled = false; }
+});
+$('#signout').addEventListener('click', async () => {
+  if (!canDiscard()) return;
+  const { error } = await supabase.auth.signOut({ scope: 'local' });
+  if (error) { message('Could not sign out. Please try again.', true); return; }
+  recoveryMode = false; sessionStorage.removeItem('ministry-password-recovery');
+  $('#change-form').reset(); articles = []; resetEditor(); showPanel(login); $('#signout').hidden = true; message('Signed out.');
+});
+$('#new-article').addEventListener('click', () => openEditor());
+form.addEventListener('input', () => { dirty = true; });
+form.addEventListener('submit', event => event.preventDefault());
+async function save(published) {
+  if (!form.reportValidity()) return;
+  const existing = articles.find(article => article.id === currentId);
+  if (!published && existing?.published && !window.confirm('This will remove the article from the public website. Continue?')) return;
+  const values = { title: $('#article-title-input').value.trim(), category: $('#category').value, excerpt: $('#excerpt').value.trim(), body: $('#body').value.trim(), published };
+  if (!values.title || !values.body) { message('Please enter a title and article text.', true); return; }
+  const buttons = form.querySelectorAll('button'); buttons.forEach(button => { button.disabled = true; }); message('Saving…');
+  let saved = false;
+  try {
+    const query = currentId ? supabase.from('ministry_articles').update(values).eq('id', currentId) : supabase.from('ministry_articles').insert(values);
+    const { data, error } = await query.select().single();
+    if (error) throw error;
+    dirty = false; currentId = data.id; saved = true;
+    await loadArticles();
+    openEditor(articles.find(article => article.id === data.id));
+    message(published ? 'Published. The article is now visible on the website.' : 'Draft saved privately.');
+  } catch { message(saved ? 'The article was saved, but the list could not refresh. Reload to see it.' : 'Could not save this article. Your text is still here; please try again.', true); }
+  finally { buttons.forEach(button => { button.disabled = false; }); }
+}
+$('#save-draft').addEventListener('click', () => save(false));
+$('#publish').addEventListener('click', () => save(true));
+$('#delete-article').addEventListener('click', async () => {
+  if (!currentId || !window.confirm('Permanently delete this article? This cannot be undone.')) return;
+  try {
+    const { error } = await supabase.from('ministry_articles').delete().eq('id', currentId).select('id').single();
+    if (error) throw error;
+    dirty = false; resetEditor(); await loadArticles(); message('Article deleted.');
+  } catch { message('Could not delete the article. Please try again.', true); }
+});
+$('#preview').addEventListener('click', () => {
+  $('#preview-title').textContent = $('#article-title-input').value.trim() || 'Untitled article';
+  $('#preview-category').textContent = $('#category').value;
+  const previewBody = $('#preview-body'); previewBody.replaceChildren();
+  $('#body').value.split(/\n\s*\n/).forEach(text => { const p = document.createElement('p'); p.textContent = text; previewBody.append(p); });
+  $('#preview-dialog').showModal();
+});
+$('#close-preview').addEventListener('click', () => $('#preview-dialog').close());
+$('#preview-dialog').addEventListener('click', event => { if (event.target === $('#preview-dialog')) $('#preview-dialog').close(); });
+window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });

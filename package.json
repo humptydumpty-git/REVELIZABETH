@@ -1,0 +1,7 @@
+{
+  "name": "elizabeth-ministry-site",
+  "private": true,
+  "scripts": {"build": "esbuild src/public.js src/admin.js --bundle --minify --format=iife --target=es2020 --outdir=public/js"},
+  "dependencies": {"@supabase/supabase-js": "^2.89.0"},
+  "devDependencies": {"esbuild": "^0.25.0"}
+}
