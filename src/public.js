@@ -15,13 +15,6 @@ nav.addEventListener('click', (event) => {
   }
 });
 document.querySelector('#year').textContent = new Date().getFullYear();
-document.querySelector('#contact-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  const data = new FormData(event.currentTarget);
-  const subject = encodeURIComponent(data.get('subject').trim());
-  const body = encodeURIComponent(`From: ${data.get('name').trim()}\n\n${data.get('message').trim()}`);
-  window.location.href = `mailto:revdrelizabethamaofosuministries@gmail.com?subject=${subject}&body=${body}`;
-});
 
 const list = document.querySelector('#article-list');
 const dialog = document.querySelector('#article-dialog');
@@ -70,6 +63,39 @@ async function loadArticles() {
     list.querySelector('.empty-articles p').textContent = 'Articles are temporarily unavailable. Please check back later.';
   }
 }
-loadArticles();
-document.querySelector('#close-dialog').addEventListener('click', () => dialog.close());
-dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+if (list && dialog) {
+  loadArticles();
+  document.querySelector('#close-dialog').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+}
+
+const testimonyList = document.querySelector('#testimony-list');
+const testimonyForm = document.querySelector('#testimony-form');
+async function loadTestimonies() {
+  if (!configured) { testimonyList.textContent = 'Testimonies are not available right now. Please check back later.'; return; }
+  const { data, error } = await supabase.from('ministry_testimonies').select('display_name,testimony,submitted_at').eq('approved', true).order('submitted_at', { ascending: false });
+  if (error) { testimonyList.textContent = 'Testimonies are temporarily unavailable. Please check back later.'; return; }
+  if (!data.length) return;
+  testimonyList.replaceChildren();
+  data.forEach(item => {
+    const card = create('article', 'testimony-card', '');
+    card.append(create('span', 'testimony-quote', '“'), create('p', 'testimony-text', item.testimony), create('strong', 'testimony-author', '— ' + item.display_name));
+    testimonyList.append(card);
+  });
+}
+if (testimonyList) loadTestimonies().catch(() => { testimonyList.textContent = 'Testimonies are temporarily unavailable. Please check back later.'; });
+if (testimonyForm) testimonyForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const feedback = document.querySelector('#testimony-feedback');
+  if (!configured) { feedback.textContent = 'The submission service is unavailable right now. Please try again later.'; return; }
+  const name = document.querySelector('#testimony-name').value.trim();
+  const testimony = document.querySelector('#testimony-message').value.trim();
+  if (!name || testimony.length < 10) { feedback.textContent = 'Please enter a name and at least 10 characters for your testimony.'; return; }
+  const button = testimonyForm.querySelector('button'); button.disabled = true; feedback.textContent = 'Sending your testimony…';
+  try {
+    const { error } = await supabase.from('ministry_testimonies').insert({ display_name: name, testimony, consent: true });
+    if (error) throw error;
+    testimonyForm.reset(); feedback.textContent = 'Thank you. Your testimony has been sent to the ministry for review; it is not yet public.';
+  } catch { feedback.textContent = 'We couldn’t send your testimony. Please try again later.'; }
+  finally { button.disabled = false; }
+});
