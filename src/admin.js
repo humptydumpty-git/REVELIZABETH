@@ -141,7 +141,7 @@ $('#signout').addEventListener('click', async () => {
   const { error } = await supabase.auth.signOut({ scope: 'local' });
   if (error) { message('Could not sign out. Please try again.', true); return; }
   recoveryMode = false; sessionStorage.removeItem('ministry-password-recovery');
-  $('#change-form').reset(); articles = []; resetEditor(); showPanel(login); $('#signout').hidden = true; message('Signed out.');
+  $('#change-form').reset(); articles = []; resetEditor(); $('#admin-testimonies').replaceChildren(); $('#testimonies-workspace').hidden = true; $('#articles-workspace').hidden = false; $('#articles-tab').setAttribute('aria-pressed', 'true'); $('#testimonies-tab').setAttribute('aria-pressed', 'false'); $('#new-article').hidden = false; showPanel(login); $('#signout').hidden = true; message('Signed out.');
 });
 $('#new-article').addEventListener('click', () => openEditor());
 form.addEventListener('input', () => { dirty = true; });
@@ -185,3 +185,61 @@ $('#preview').addEventListener('click', () => {
 $('#close-preview').addEventListener('click', () => $('#preview-dialog').close());
 $('#preview-dialog').addEventListener('click', event => { if (event.target === $('#preview-dialog')) $('#preview-dialog').close(); });
 window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
+
+const articlesTab = $('#articles-tab');
+const testimoniesTab = $('#testimonies-tab');
+function selectTab(which) {
+  if (which === 'testimonies' && !canDiscard()) return;
+  const showTestimonies = which === 'testimonies';
+  articlesTab.setAttribute('aria-pressed', String(!showTestimonies));
+  testimoniesTab.setAttribute('aria-pressed', String(showTestimonies));
+  $('#articles-workspace').hidden = showTestimonies;
+  $('#testimonies-workspace').hidden = !showTestimonies;
+  $('#new-article').hidden = showTestimonies;
+  message('');
+  if (showTestimonies) loadAdminTestimonies();
+}
+articlesTab.addEventListener('click', () => selectTab('articles'));
+testimoniesTab.addEventListener('click', () => selectTab('testimonies'));
+$('#refresh-testimonies').addEventListener('click', () => loadAdminTestimonies());
+async function loadAdminTestimonies() {
+  const container = $('#admin-testimonies');
+  container.textContent = 'Loading testimonies…';
+  try {
+    const { data, error } = await supabase.from('ministry_testimonies').select('id,display_name,testimony,approved,submitted_at').order('submitted_at', { ascending: false });
+    if (error) throw error;
+    container.replaceChildren();
+    if (!data.length) { container.textContent = 'No testimonies have been submitted yet.'; return; }
+    data.forEach(item => {
+      const card = document.createElement('article'); card.className = 'moderation-card';
+      const top = document.createElement('div'); top.className = 'moderation-card-top';
+      const author = document.createElement('strong'); author.textContent = item.display_name;
+      const badge = document.createElement('span'); badge.className = item.approved ? 'moderation-badge approved' : 'moderation-badge'; badge.textContent = item.approved ? 'APPROVED' : 'PENDING REVIEW';
+      top.append(author, badge);
+      const date = document.createElement('small'); date.textContent = item.submitted_at ? new Date(item.submitted_at).toLocaleDateString() : '';
+      const text = document.createElement('p'); text.className = 'moderation-text'; text.textContent = item.testimony;
+      const actions = document.createElement('div'); actions.className = 'moderation-actions';
+      const toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = item.approved ? 'secondary-button' : 'studio-button'; toggle.textContent = item.approved ? 'Remove from website' : 'Approve & publish';
+      toggle.addEventListener('click', async () => {
+        if (!window.confirm(item.approved ? 'Remove this testimony from the public website?' : 'Approve this testimony and make it public?')) return;
+        toggle.disabled = true;
+        try {
+          const { error } = await supabase.from('ministry_testimonies').update({ approved: !item.approved }).eq('id', item.id).select('id').single();
+          if (error) throw error;
+          await loadAdminTestimonies(); message(item.approved ? 'Testimony removed from the website.' : 'Testimony approved and published.');
+        } catch { message('Could not update the testimony. Please try again.', true); toggle.disabled = false; }
+      });
+      const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'delete-button'; remove.textContent = 'Delete';
+      remove.addEventListener('click', async () => {
+        if (!window.confirm('Permanently delete this testimony? This cannot be undone.')) return;
+        remove.disabled = true;
+        try {
+          const { error } = await supabase.from('ministry_testimonies').delete().eq('id', item.id).select('id').single();
+          if (error) throw error;
+          await loadAdminTestimonies(); message('Testimony deleted.');
+        } catch { message('Could not delete the testimony. Please try again.', true); remove.disabled = false; }
+      });
+      actions.append(toggle, remove); card.append(top, date, text, actions); container.append(card);
+    });
+  } catch { container.textContent = 'Could not load testimonies. Please try again.'; }
+}

@@ -1,6 +1,6 @@
 # Rev. Dr. Elizabeth Ofosu Ministries
 
-A responsive ministry website and article studio. Books are intentionally omitted while they are being completed. The supplied logo, portrait and contact details are used on the public site. The landscape hero is AI-generated.
+A responsive multi-page ministry website with an article and testimony moderation studio. Books are intentionally omitted while they are being completed. The supplied logo, portrait and contact details are used on the public site. The home-page hero uses the supplied portrait; the unused landscape asset is AI-generated.
 
 ## Preview and build
 
@@ -28,7 +28,7 @@ The dashboard is configured for the approved shared Supabase project. The two mi
 - **Password recovery requires additional setup:** configure a production SMTP provider in Supabase Auth and allow the deployed `https://.../admin-preview.html` URL in Auth redirect URLs. Supabase's default email service has recipient and rate restrictions and may not deliver to Elizabeth. The existing project's default redirect belongs to another app; do not replace it or broadly change shared settings without considering that app. The studio sends an explicit redirect to its current page, so each approved preview or production URL must be allowlisted. Do not enter SMTP credentials into this repository or chat. Test delivery, expired links, and the full reset flow with the real mailbox after configuration. Until then, reset email delivery is not guaranteed.
 - The browser uses only a publishable key from `public/config.js`. Never place a secret or service-role key there. Deploy over HTTPS. RLS—not secrecy of the URL or publishable key—protects drafts and editing.
 - Before launch, test first sign-in/password change, reset link, drafts, publication, unpublishing, deletion, sign-out, and a non-editor account's inability to access drafts or edit articles. Remove test content afterward. Back up content and review access regularly.
-- For a new Supabase project, apply `supabase/001_articles.sql` and then `supabase/002_editor_password_change.sql` before granting editors.
+- For a new Supabase project, apply `supabase/001_articles.sql`, `supabase/002_editor_password_change.sql`, and `supabase/003_testimonies.sql` before granting editors.
 
 The studio supports plain-text articles, paragraphs, categories, previews, drafts, publication, unpublishing and deletion. Published articles appear without redeploying. The article text is rendered as text, not HTML. The studio does not currently provide image uploads, scheduling, revision history or MFA enrollment.
 
@@ -36,6 +36,12 @@ The studio supports plain-text articles, paragraphs, categories, previews, draft
 
 Only if Supabase is not configured, `articles.json` can still contain public articles as an array with `title`, `category`, `date`, `excerpt`, `body` and `published` fields. It is a publicly accessible file, so never put private drafts or sensitive information there. Once Supabase is configured, the website uses the database instead of this file.
 
+## Testimonies
+
+Visitors may submit a chosen display name and testimony from `testimonies.html`. The consent checkbox explains that approved submissions may be published. Pending submissions are private to authorized editors; the administrator can approve, unpublish or delete them in the **Testimonies** tab. Approved entries appear on the dedicated public page. The Supabase migration `003_testimonies.sql` is applied to the approved project and enforces pending-by-default submissions and editor-only moderation using RLS. No email address or other contact information is requested. Visitors should avoid including sensitive personal information or details about others without permission.
+
+**Before public launch:** add server-side rate limiting and bot protection for anonymous submissions, review a privacy/retention and removal policy, and test the actual editor account's full submission and approval workflow. Client validation and database constraints alone do not prevent spam or abuse. Review submissions carefully before approval.
+
 ## Contact
 
-The contact form opens the visitor's configured email app with a prepared message; the visitor must press send there. The direct email and WhatsApp links use the supplied contact details. In-page delivery without an email app requires a server-side mail service, anti-spam controls and a privacy review.
+The contact page provides a direct email link, which opens the visitor's own email application, and a WhatsApp icon/link. No contact form or in-page email delivery is configured. Password-reset emails still require the separate SMTP setup described above.

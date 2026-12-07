@@ -1,4 +1,4 @@
-> **Update, 6 December 2026:** The current public site uses the supplied ministry name, logo, portrait and contact details. Books are not in the current scope. A Supabase-backed article editor has been connected to the approved project, but an editor account and end-to-end testing are still required; direct email delivery is not connected. This earlier discovery document is retained for historical context and parts of it are superseded by the current README.
+> **Update, 6 December 2026:** The current public site uses the supplied ministry name, logo, portrait and contact details. Books are not in the current scope. A Supabase-backed article and testimony editor has been connected to the approved project and an editor account has been granted access; end-to-end testing is still required; direct email delivery is not connected. This earlier discovery document is retained for historical context and parts of it are superseded by the current README.
 
 
 # Elizabeth — website system design & analysis brief
