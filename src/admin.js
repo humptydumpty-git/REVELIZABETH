@@ -208,7 +208,7 @@ async function loadAdminTestimonies() {
   const container = $('#admin-testimonies');
   container.textContent = 'Loading testimonies…';
   try {
-    const { data, error } = await supabase.from('ministry_testimonies').select('id,display_name,testimony,approved,submitted_at').order('submitted_at', { ascending: false });
+    const { data, error } = await supabase.from('ministry_testimonies').select('id,display_name,testimony,approved,submitted_at,is_example').order('submitted_at', { ascending: false });
     if (error) throw error;
     container.replaceChildren();
     if (!data.length) { container.textContent = 'No testimonies have been submitted yet.'; return; }
@@ -218,6 +218,7 @@ async function loadAdminTestimonies() {
       const author = document.createElement('strong'); author.textContent = item.display_name;
       const badge = document.createElement('span'); badge.className = item.approved ? 'moderation-badge approved' : 'moderation-badge'; badge.textContent = item.approved ? 'APPROVED' : 'PENDING REVIEW';
       top.append(author, badge);
+      if (item.is_example) { const label = document.createElement('p'); label.className = 'example-label'; label.textContent = 'Illustrative story'; card.append(label); }
       const date = document.createElement('small'); date.textContent = item.submitted_at ? new Date(item.submitted_at).toLocaleDateString() : '';
       const text = document.createElement('p'); text.className = 'moderation-text'; text.textContent = item.testimony;
       const actions = document.createElement('div'); actions.className = 'moderation-actions';

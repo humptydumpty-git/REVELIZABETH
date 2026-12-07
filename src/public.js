@@ -73,17 +73,20 @@ const testimonyList = document.querySelector('#testimony-list');
 const testimonyForm = document.querySelector('#testimony-form');
 async function loadTestimonies() {
   if (!configured) { testimonyList.textContent = 'Testimonies are not available right now. Please check back later.'; return; }
-  const { data, error } = await supabase.from('ministry_testimonies').select('display_name,testimony,submitted_at').eq('approved', true).order('submitted_at', { ascending: false });
+  const { data, error } = await supabase.from('ministry_testimonies').select('display_name,testimony,submitted_at,is_example').eq('approved', true).order('submitted_at', { ascending: false });
   if (error) { testimonyList.textContent = 'Testimonies are temporarily unavailable. Please check back later.'; return; }
   if (!data.length) return;
   testimonyList.replaceChildren();
   data.forEach(item => {
     const card = create('article', 'testimony-card', '');
+    if (item.is_example) card.append(create('p', 'example-label', 'Illustrative story')) ;
     card.append(create('span', 'testimony-quote', '“'), create('p', 'testimony-text', item.testimony), create('strong', 'testimony-author', '— ' + item.display_name));
     testimonyList.append(card);
   });
 }
 if (testimonyList) loadTestimonies().catch(() => { testimonyList.textContent = 'Testimonies are temporarily unavailable. Please check back later.'; });
+// Immediate feedback; the database also enforces the link restriction.
+const containsLink = value => /(?:[a-z][a-z0-9+.-]*\s*:\s*\/\/|www\s*[.．。]|[\p{L}\p{N}_-]+[.．。][\p{L}]{2,}|[\p{L}\p{N}_-]+\s*[.．。]\s+(?:com|org|net|edu|gov|gh|uk|io|co|app)\b|[\p{L}\p{N}_.+-]+\s*@\s*[\p{L}\p{N}.-]+|\d{1,3}(?:\.\d{1,3}){3}|[\p{L}\p{N}_-]+\s*(?:\[dot\]|\(dot\)|\s+dot\s+)\s*[\p{L}]{2,})/iu.test(value);
 if (testimonyForm) testimonyForm.addEventListener('submit', async event => {
   event.preventDefault();
   const feedback = document.querySelector('#testimony-feedback');
@@ -91,12 +94,17 @@ if (testimonyForm) testimonyForm.addEventListener('submit', async event => {
   const name = document.querySelector('#testimony-name').value.trim();
   const testimony = document.querySelector('#testimony-message').value.trim();
   if (!name || testimony.length < 10) { feedback.textContent = 'Please enter a name and at least 10 characters for your testimony.'; return; }
+  if (containsLink(name) || containsLink(testimony)) { feedback.textContent = 'Please remove links, website addresses and email addresses from your name and testimony.'; return; }
   const button = testimonyForm.querySelector('button'); button.disabled = true; feedback.textContent = 'Sending your testimony…';
   try {
     const { error } = await supabase.from('ministry_testimonies').insert({ display_name: name, testimony, consent: true });
     if (error) throw error;
     testimonyForm.reset(); feedback.textContent = 'Thank you. Your testimony has been sent to the ministry for review; it is not yet public.';
-  } catch { feedback.textContent = 'We couldn’t send your testimony. Please try again later.'; }
+  } catch (error) {
+    if (error.code === '23505') feedback.textContent = 'This testimony has already been submitted. Please do not send it again.';
+    else if (error.code === '23514' && String(error.message).includes('ministry_testimonies_no_links')) feedback.textContent = 'Please remove links, website addresses and email addresses from your name and testimony.';
+    else feedback.textContent = 'We couldn’t send your testimony. Please try again later.';
+  }
   finally { button.disabled = false; }
 });
 
