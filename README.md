@@ -10,7 +10,7 @@ npm run build
 python3 -m http.server 4173 --bind 0.0.0.0
 ```
 
-Open `/` for the website and `/admin-preview.html` for the article studio. The generated `public/js` bundles are checked in so the site can also be hosted as static files. Rebuild them whenever `src/` changes. Serve over HTTP rather than opening the files directly.
+Open `/` for the website and `/admin-preview.html` for the article studio. On Vercel, `/admin` also opens the studio via the rewrite in `vercel.json`. The `reveliz.vercel.app` alias serves the same production site as the original address. The generated `public/js` bundles are checked in so the site can also be hosted as static files. Rebuild them whenever `src/` changes. Serve over HTTP rather than opening the files directly.
 
 ## Article studio and account security
 
