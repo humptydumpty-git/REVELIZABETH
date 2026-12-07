@@ -99,3 +99,23 @@ if (testimonyForm) testimonyForm.addEventListener('submit', async event => {
   } catch { feedback.textContent = 'We couldn’t send your testimony. Please try again later.'; }
   finally { button.disabled = false; }
 });
+
+// Only publicly released, free ebook files are stored in this bucket.
+const freeBooks = document.querySelector('#free-books');
+if (freeBooks && configured) {
+  (async () => {
+    const { data, error } = await supabase.from('ministry_free_books').select('title,description,file_path').order('created_at', { ascending: false });
+    if (error) throw error;
+    if (!data.length) return;
+    freeBooks.replaceChildren();
+    data.forEach(book => {
+      const card = create('article', 'book-card', '');
+      card.append(create('span', 'book-icon', '✦'), create('p', 'eyebrow', 'FREE EBOOK'), create('h3', '', book.title), create('p', '', book.description));
+      const link = create('a', 'button book-download', 'Download ebook ↓');
+      link.href = supabase.storage.from('ministry-free-books').getPublicUrl(book.file_path, { download: true }).data.publicUrl;
+      link.setAttribute('download', '');
+      card.append(link); freeBooks.append(card);
+    });
+  })().catch(() => { freeBooks.textContent = 'Books are temporarily unavailable. Please check back later.'; });
+}
+if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('service-worker.js').catch(() => {});
