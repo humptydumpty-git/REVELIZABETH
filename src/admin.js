@@ -141,7 +141,7 @@ $('#signout').addEventListener('click', async () => {
   const { error } = await supabase.auth.signOut({ scope: 'local' });
   if (error) { message('Could not sign out. Please try again.', true); return; }
   recoveryMode = false; sessionStorage.removeItem('ministry-password-recovery');
-  $('#change-form').reset(); articles = []; resetEditor(); $('#admin-testimonies').replaceChildren(); $('#testimonies-workspace').hidden = true; $('#articles-workspace').hidden = false; $('#articles-tab').setAttribute('aria-pressed', 'true'); $('#testimonies-tab').setAttribute('aria-pressed', 'false'); $('#new-article').hidden = false; showPanel(login); $('#signout').hidden = true; message('Signed out.');
+  $('#change-form').reset(); articles = []; resetEditor(); $('#admin-testimonies').replaceChildren(); $('#admin-books').replaceChildren(); $('#book-form').reset(); $('#books-workspace').hidden = true; $('#books-tab').setAttribute('aria-pressed', 'false'); $('#testimonies-workspace').hidden = true; $('#articles-workspace').hidden = false; $('#articles-tab').setAttribute('aria-pressed', 'true'); $('#testimonies-tab').setAttribute('aria-pressed', 'false'); $('#new-article').hidden = false; showPanel(login); $('#signout').hidden = true; message('Signed out.');
 });
 $('#new-article').addEventListener('click', () => openEditor());
 form.addEventListener('input', () => { dirty = true; });
@@ -188,19 +188,21 @@ window.addEventListener('beforeunload', event => { if (dirty) { event.preventDef
 
 const articlesTab = $('#articles-tab');
 const testimoniesTab = $('#testimonies-tab');
+const booksTab = $('#books-tab');
 function selectTab(which) {
-  if (which === 'testimonies' && !canDiscard()) return;
-  const showTestimonies = which === 'testimonies';
-  articlesTab.setAttribute('aria-pressed', String(!showTestimonies));
-  testimoniesTab.setAttribute('aria-pressed', String(showTestimonies));
-  $('#articles-workspace').hidden = showTestimonies;
-  $('#testimonies-workspace').hidden = !showTestimonies;
-  $('#new-article').hidden = showTestimonies;
+  if (which !== 'articles' && !canDiscard()) return;
+  for (const name of ['articles', 'testimonies', 'books']) {
+    $(`#${name}-tab`).setAttribute('aria-pressed', String(which === name));
+    $(`#${name}-workspace`).hidden = which !== name;
+  }
+  $('#new-article').hidden = which !== 'articles';
   message('');
-  if (showTestimonies) loadAdminTestimonies();
+  if (which === 'testimonies') loadAdminTestimonies();
+  if (which === 'books') loadAdminBooks();
 }
 articlesTab.addEventListener('click', () => selectTab('articles'));
 testimoniesTab.addEventListener('click', () => selectTab('testimonies'));
+booksTab.addEventListener('click', () => selectTab('books'));
 $('#refresh-testimonies').addEventListener('click', () => loadAdminTestimonies());
 async function loadAdminTestimonies() {
   const container = $('#admin-testimonies');
@@ -243,3 +245,56 @@ async function loadAdminTestimonies() {
     });
   } catch { container.textContent = 'Could not load testimonies. Please try again.'; }
 }
+
+async function loadAdminBooks() {
+  const container = $('#admin-books'); container.textContent = 'Loading ebooks…';
+  try {
+    const { data, error } = await supabase.from('ministry_free_books').select('*').order('created_at', { ascending: false });
+    if (error) throw error;
+    container.replaceChildren();
+    if (!data.length) { container.textContent = 'No free ebooks uploaded yet.'; return; }
+    data.forEach(book => {
+      const card = document.createElement('article'); card.className = 'moderation-card';
+      const title = document.createElement('strong'); title.textContent = book.title;
+      const description = document.createElement('p'); description.textContent = book.description;
+      const link = document.createElement('a'); link.href = supabase.storage.from('ministry-free-books').getPublicUrl(book.file_path, { download: true }).data.publicUrl; link.textContent = 'Download'; link.className = 'forgot-link';
+      const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'delete-button'; remove.textContent = 'Delete ebook';
+      remove.addEventListener('click', async () => {
+        if (!window.confirm('Permanently delete this ebook and remove its download?')) return;
+        remove.disabled = true;
+        try {
+          const { error: storageError } = await supabase.storage.from('ministry-free-books').remove([book.file_path]);
+          if (storageError) throw storageError;
+          const { error } = await supabase.from('ministry_free_books').delete().eq('id', book.id).select('id').single();
+          if (error) throw error;
+          await loadAdminBooks(); message('Ebook deleted.');
+        } catch { message('Could not finish deleting the ebook. Try again; the download may already have been removed.', true); remove.disabled = false; }
+      });
+      const actions = document.createElement('div'); actions.className = 'moderation-actions'; actions.append(link, remove);
+      card.append(title, description, actions); container.append(card);
+    });
+  } catch { container.textContent = 'Could not load ebooks. Please try again.'; }
+}
+$('#book-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const title = $('#book-title').value.trim(); const description = $('#book-description').value.trim(); const file = $('#book-file').files[0];
+  if (!title || !file) { message('Enter a title and choose an ebook.', true); return; }
+  const ext = file.name.toLowerCase().endsWith('.pdf') ? 'pdf' : file.name.toLowerCase().endsWith('.epub') ? 'epub' : '';
+  if (!ext || file.size > 20 * 1024 * 1024 || file.size === 0) { message('Choose a non-empty PDF or EPUB no larger than 20 MB.', true); return; }
+  const button = event.currentTarget.querySelector('button'); button.disabled = true; message('Uploading ebook…');
+  const path = `${crypto.randomUUID()}.${ext}`;
+  let uploaded = false;
+  try {
+    const { error: uploadError } = await supabase.storage.from('ministry-free-books').upload(path, file, { contentType: ext === 'pdf' ? 'application/pdf' : 'application/epub+zip', upsert: false });
+    if (uploadError) throw uploadError;
+    uploaded = true;
+    const { error } = await supabase.from('ministry_free_books').insert({ title, description, file_path: path });
+    if (error) throw error;
+    uploaded = false; event.currentTarget.reset(); await loadAdminBooks(); message('Ebook uploaded and available to download.');
+  } catch {
+    if (uploaded) {
+      const { error } = await supabase.storage.from('ministry-free-books').remove([path]);
+      message(error ? 'The book could not be listed and its public file could not be removed. Contact the administrator.' : 'Could not publish the ebook; the uploaded file was removed. Please try again.', true);
+    } else message('Could not upload the ebook. Please try again.', true);
+  } finally { button.disabled = false; }
+});
