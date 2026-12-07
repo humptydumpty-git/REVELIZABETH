@@ -16,6 +16,7 @@ Open `/` for the website and `/admin-preview.html` for the article studio. The g
 
 The dashboard is configured for the approved shared Supabase project. The two ministry migrations have been applied, and the confirmed ministry account has been granted editor access subject to a mandatory first password change. Supabase Auth settings are shared with other applications in the project; change them only with care. The site is not yet deployed, and the real account's sign-in, password change, email recovery and publishing flows still need end-to-end testing.
 
+- New passwords must be at least 6 characters, matching the current Supabase Auth minimum. A longer, unique password is recommended for security.
 - The account's initial Supabase password hash is digested when access is granted. `ministry_editor_status()` compares it with the current Auth password hash without exposing either. Database RLS does not allow draft access or writing until the password has changed. Users change their password in the studio, then sign in again. Access to the editor table and digests is revoked from browser roles.
 - To add another editor, create a confirmed Auth user with an initial password through the Supabase dashboard. Once the identity is verified, an administrator can grant access using the verified Auth UUID and the current password hash digest:
   ```sql

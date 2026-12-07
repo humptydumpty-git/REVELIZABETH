@@ -122,7 +122,7 @@ $('#reset-form').addEventListener('submit', async event => {
 $('#change-form').addEventListener('submit', async event => {
   event.preventDefault();
   const password = $('#new-password').value;
-  if (password.length < 12) { message('Use at least 12 characters.', true); return; }
+  if (password.length < 6) { message('Use at least 6 characters.', true); return; }
   if (password !== $('#confirm-password').value) { message('The passwords do not match.', true); return; }
   const button = event.currentTarget.querySelector('button'); button.disabled = true; message('Changing password…');
   try {
