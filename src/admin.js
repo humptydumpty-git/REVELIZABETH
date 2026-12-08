@@ -50,6 +50,7 @@ async function loadArticles() {
 const resetPanel = $('#reset-panel');
 const changePanel = $('#change-panel');
 let recoveryMode = recoveryLink || sessionStorage.getItem('ministry-password-recovery') === 'yes';
+let passwordChangeFromWorkspace = false;
 if (recoveryLink) sessionStorage.setItem('ministry-password-recovery', 'yes');
 function showPanel(panel) {
   [login, resetPanel, changePanel, workspace].forEach(item => { item.hidden = item !== panel; });
@@ -75,6 +76,8 @@ async function showWorkspace() {
     message('This account does not have editor access. Contact the ministry administrator.', true); return;
   }
   if (recoveryMode || status === 'password_change_required') {
+    passwordChangeFromWorkspace = false;
+    $('#cancel-password-change').hidden = true;
     $('#change-description').textContent = recoveryMode ? 'Choose a new password for your account.' : 'Before entering the studio for the first time, choose a new password that only you know.';
     showPanel(changePanel); $('#signout').hidden = false; message(''); return;
   }
@@ -119,6 +122,19 @@ $('#reset-form').addEventListener('submit', async event => {
   } catch { message('Could not request a reset link. Please try again later or contact the administrator.', true); }
   finally { button.disabled = false; }
 });
+$('#change-password').addEventListener('click', () => {
+  passwordChangeFromWorkspace = true;
+  recoveryMode = false;
+  $('#change-description').textContent = 'Choose a new password for your account. You will stay signed in on this device.';
+  $('#cancel-password-change').hidden = false;
+  $('#change-form').reset();
+  showPanel(changePanel); message('');
+  $('#new-password').focus();
+});
+$('#cancel-password-change').addEventListener('click', () => {
+  passwordChangeFromWorkspace = false;
+  showPanel(workspace); message('');
+});
 $('#change-form').addEventListener('submit', async event => {
   event.preventDefault();
   const password = $('#new-password').value;
@@ -130,10 +146,20 @@ $('#change-form').addEventListener('submit', async event => {
     if (error) throw error;
     event.currentTarget.reset();
     recoveryMode = false; sessionStorage.removeItem('ministry-password-recovery');
+    if (passwordChangeFromWorkspace) {
+      passwordChangeFromWorkspace = false;
+      $('#cancel-password-change').hidden = true;
+      showPanel(workspace);
+      message('Password changed. Use your new password the next time you sign in on any device.');
+      return;
+    }
     const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
     if (signOutError) { message('Password changed, but sign-out failed. Please sign out and sign in again.', true); return; }
     showPanel(login); $('#signout').hidden = true; message('Password changed. Please sign in with your new password.');
-  } catch { message('Could not change your password. Try a different password or request a new reset link.', true); }
+  } catch (error) {
+    const detail = error?.message ? ` ${error.message}` : '';
+    message(`Could not change your password.${detail} Try a different password or request a new reset link.`, true);
+  }
   finally { button.disabled = false; }
 });
 $('#signout').addEventListener('click', async () => {
