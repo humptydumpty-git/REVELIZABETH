@@ -75,10 +75,10 @@ async function showWorkspace() {
     showPanel(login); $('#signout').hidden = true;
     message('This account does not have editor access. Contact the ministry administrator.', true); return;
   }
-  if (recoveryMode || status === 'password_change_required') {
+  if (recoveryMode) {
     passwordChangeFromWorkspace = false;
     $('#cancel-password-change').hidden = true;
-    $('#change-description').textContent = recoveryMode ? 'Choose a new password for your account.' : 'Before entering the studio for the first time, choose a new password that only you know.';
+    $('#change-description').textContent = 'Choose a new password for your account.';
     showPanel(changePanel); $('#signout').hidden = false; message(''); return;
   }
   if (status !== 'ready') { showPanel(login); message('Could not verify editor access. Please contact the administrator.', true); return; }

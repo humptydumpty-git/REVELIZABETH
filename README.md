@@ -14,24 +14,24 @@ Open `/` for the website and `/admin-preview.html` for the article studio. On Ve
 
 ## Article studio and account security
 
-The dashboard is configured for the approved shared Supabase project. The ministry migrations have been applied, and the confirmed ministry account has been granted editor access subject to a mandatory first password change. Supabase Auth settings are shared with other applications in the project; change them only with care. The real account’s sign-in, password change, email recovery and publishing flows still need end-to-end testing.
+The dashboard is configured for the approved shared Supabase project. Confirmed accounts granted editor access can sign in immediately; there is no mandatory first-login password change. The signed-in studio has an optional **Change password** button. Supabase Auth settings are shared with other applications in the project; change them only with care. The real account’s sign-in, password change, email recovery and publishing flows still need end-to-end testing.
 
 The administrator can change a password at any time from **Change password** inside the signed-in studio. For another phone or computer, open the same deployed website URL (for example, the site's `/admin` page) and sign in with the editor email and current password. Each device has its own browser session; sessions do not transfer between devices. Do not use a `localhost` address or a temporary development-server URL on a phone, and use the production URL rather than an unapproved preview URL. If the studio does not open, confirm the device has internet access, visit the public site first to verify the deployment is reachable, and then open `/admin`. The service worker does not cache the admin or make it available offline.
 
 - New passwords must be at least 6 characters, matching the current Supabase Auth minimum. A longer, unique password is recommended for security.
-- The account's initial Supabase password hash is digested when access is granted. `ministry_editor_status()` compares it with the current Auth password hash without exposing either. Database RLS does not allow draft access or writing until the password has changed. The required first password change returns to sign-in; later changes from the studio keep the current device signed in. Access to the editor table and digests is revoked from browser roles.
-- To add another editor, create a confirmed Auth user with an initial password through the Supabase dashboard. Once the identity is verified, an administrator can grant access using the verified Auth UUID and the current password hash digest:
+- Migration `007_optional_password_change.sql` removes the first-login password gate and its stored initial-password digest. `ministry_editor_status()` now only checks that the signed-in identity is a confirmed editor. Database RLS permits draft access and writing for confirmed editor accounts; password changes are voluntary and available from the studio after sign-in. Changing a password from that button keeps the current device signed in. Access to the editor table is revoked from browser roles.
+- To add another editor, first create and confirm the Auth user through the Supabase dashboard. After verifying the account identity, grant access using the verified Auth UUID:
   ```sql
-  insert into public.ministry_editors (user_id, initial_password_digest)
-  select id, pg_catalog.sha256(pg_catalog.convert_to(encrypted_password, 'UTF8'))
-  from auth.users where id = '<verified-auth-user-uuid>'
-    and email_confirmed_at is not null and encrypted_password is not null and encrypted_password <> '';
+  insert into public.ministry_editors (user_id)
+  select id from auth.users
+  where id = '<verified-auth-user-uuid>' and email_confirmed_at is not null;
   ```
   No editor is granted by default. Never share passwords or expose password hashes. To revoke access, delete that user's row from `ministry_editors` and manage the account in Auth.
+- To reset the administrator’s sign-in email or password, use the Supabase dashboard’s Authentication → Users controls. Do not send the new password through chat or store it in the repository. The studio’s **Forgot your password?** flow is another option once the email delivery configuration is working.
 - **Password recovery requires additional setup:** configure a production SMTP provider in Supabase Auth and allow the deployed `https://.../admin-preview.html` URL in Auth redirect URLs. Supabase's default email service has recipient and rate restrictions and may not deliver to Elizabeth. The existing project's default redirect belongs to another app; do not replace it or broadly change shared settings without considering that app. The studio sends an explicit redirect to its current page, so each approved preview or production URL must be allowlisted. Do not enter SMTP credentials into this repository or chat. Test delivery, expired links, and the full reset flow with the real mailbox after configuration. Until then, reset email delivery is not guaranteed.
 - The browser uses only a publishable key from `public/config.js`. Never place a secret or service-role key there. Deploy over HTTPS. RLS—not secrecy of the URL or publishable key—protects drafts and editing.
 - Before launch, test first sign-in/password change, reset link, drafts, publication, unpublishing, deletion, sign-out, and a non-editor account's inability to access drafts or edit articles. Remove test content afterward. Back up content and review access regularly.
-- For a new Supabase project, apply `supabase/001_articles.sql`, `supabase/002_editor_password_change.sql`, `supabase/003_testimonies.sql`, `supabase/004_books.sql`, `supabase/005_testimony_protection.sql`, and `supabase/006_testimony_link_matching.sql` before granting editors.
+- For a new Supabase project, apply `supabase/001_articles.sql` through `supabase/007_optional_password_change.sql` in numerical order before granting editors. Migration 007 supersedes the first-login password requirement introduced by migration 002.
 
 The studio supports plain-text articles, paragraphs, categories, previews, drafts, publication, unpublishing and deletion. Published articles appear without redeploying. The article text is rendered as text, not HTML. The studio does not currently provide image uploads, scheduling, revision history or MFA enrollment.
 
