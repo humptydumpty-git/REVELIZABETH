@@ -1,0 +1,625 @@
+import { configured, supabase, site } from './client.js';
+
+const $ = (selector, root = document) => root.querySelector(selector);
+const create = (tag, className, text) => {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+};
+const escapeAttr = value => String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+const coverUrl = path => (configured && path ? supabase.storage.from('ministry-covers').getPublicUrl(path).data.publicUrl : '');
+const formatDate = value => (value ? new Date(value).toLocaleDateString('en', { year: 'numeric', month: 'long', day: 'numeric' }) : '');
+
+/* ============================================================
+   Backend access — one source for every content type
+   ============================================================ */
+function mapRow(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    slug: row.slug,
+    category: row.category,
+    excerpt: row.excerpt || '',
+    body: row.body || '',
+    coverPath: row.cover_path || '',
+    type: row.content_type || 'article',
+    date: formatDate(row.published_at)
+  };
+}
+
+function fallbackArticles() {
+  if (!window.__staticArticles) {
+    window.__staticArticles = fetch('articles.json')
+      .then(response => (response.ok ? response.json() : []))
+      .catch(() => []);
+  }
+  return window.__staticArticles;
+}
+
+async function fetchPublished(type, { withBody = false } = {}) {
+  if (configured) {
+    const columns = `id,title,slug,category,excerpt,cover_path,content_type,published_at${withBody ? ',body' : ''}`;
+    const query = supabase.from('ministry_articles')
+      .select(columns)
+      .eq('published', true)
+      .order('published_at', { ascending: false });
+    const { data, error } = await query;
+    if (error) throw error;
+    // Filter in the browser as well, so a mis-set record can never appear
+    // on the wrong page.
+    return (data || [])
+      .filter(row => !type || (row.content_type || 'article') === type)
+      .map(mapRow);
+  }
+  const data = await fallbackArticles();
+  return (Array.isArray(data) ? data : [])
+    .filter(row => row && row.published === true)
+    .filter(row => !type || (row.content_type || 'article') === type)
+    .map(mapRow);
+}
+
+async function fetchVideos() {
+  if (!configured) return [];
+  const { data, error } = await supabase.from('ministry_videos')
+    .select('id,title,description,youtube_id,published,position,created_at')
+    .eq('published', true)
+    .order('position', { ascending: true })
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return data || [];
+}
+
+/* ============================================================
+   Shared renderers
+   ============================================================ */
+function decorateCover(container, item) {
+  container.replaceChildren();
+  const url = coverUrl(item.coverPath);
+  if (url) {
+    const img = document.createElement('img');
+    img.src = url;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.width = 800;
+    img.height = 500;
+    container.append(img);
+  } else {
+    container.append(create('span', 'cover-fallback', '✦'));
+  }
+  if (item.category) container.append(create('span', 'cover-tag', item.category));
+}
+
+function articleCard(item, { label = 'READ FULL ARTICLE' } = {}) {
+  const card = create('article', 'article-card', '');
+  const cover = create('div', 'article-cover', '');
+  decorateCover(cover, item);
+  const body = create('div', 'article-body', '');
+  const meta = create('p', 'article-meta', '');
+  meta.append(create('span', '', item.category || 'Article'));
+  if (item.date) {
+    meta.append(create('span', 'dot', ''), create('span', '', item.date));
+  }
+  body.append(meta, create('h3', '', item.title));
+
+  let description = item.excerpt;
+  if (!description) {
+    const plain = item.body.replace(/\s+/g, ' ').trim();
+    description = plain.length > 170 ? `${plain.slice(0, 170).trim()}…` : plain;
+  }
+  body.append(create('p', 'article-excerpt', description));
+
+  const link = create('a', 'text-link', `${label}  ↗`);
+  link.href = `article.html?slug=${encodeURIComponent(item.slug)}`;
+  body.append(link);
+  card.append(cover, body);
+  return card;
+}
+
+function skeletons(count, grid) {
+  grid.replaceChildren();
+  for (let i = 0; i < count; i += 1) {
+    const card = create('div', 'skeleton', '');
+    card.append(create('div', 'sk-cover', ''), create('div', 'sk-line tall', ''), create('div', 'sk-line', ''), create('div', 'sk-line short', ''));
+    grid.append(card);
+  }
+}
+
+/* ============================================================
+   Library pages (articles + Bible studies)
+   ============================================================ */
+function initLibrary({ listId, statusId, filtersId, searchId, countId, lockType, label, emptyTitle, emptyText }) {
+  const list = document.getElementById(listId);
+  if (!list) return;
+  const status = document.getElementById(statusId);
+  const filters = document.getElementById(filtersId);
+  const search = searchId ? document.getElementById(searchId) : null;
+  const count = countId ? document.getElementById(countId) : null;
+  let items = [];
+  let category = 'all';
+  let term = '';
+
+  const setStatus = (text, error = false) => {
+    if (!status) return;
+    status.textContent = text || '';
+    status.classList.toggle('error', Boolean(error));
+    status.hidden = !text;
+  };
+
+  let emptyState = null;
+  const clearEmpty = () => { if (emptyState) { emptyState.remove(); emptyState = null; } list.hidden = false; };
+  const render = () => {
+    clearEmpty();
+    const filtered = items.filter(item => {
+      if (category !== 'all' && item.category !== category) return false;
+      if (!term) return true;
+      const haystack = `${item.title} ${item.category} ${item.excerpt} ${item.body}`.toLowerCase();
+      return haystack.includes(term);
+    });
+    list.replaceChildren();
+    if (!items.length) {
+      list.hidden = true;
+      emptyState = create('div', 'empty-state', '');
+      emptyState.append(create('span', 'empty-icon', '✦'));
+      const block = create('div', '');
+      block.append(create('h3', '', emptyTitle), create('p', '', emptyText));
+      emptyState.append(block);
+      const link = create('a', 'text-link', 'CONTACT THE MINISTRY  →');
+      link.href = 'contact.html';
+      emptyState.append(link);
+      list.before(emptyState);
+      setStatus('');
+      if (count) count.textContent = '';
+      return;
+    }
+    if (!filtered.length) {
+      setStatus('No results match your search. Try a different word or category.');
+      if (count) count.textContent = '';
+      return;
+    }
+    filtered.forEach(item => list.append(articleCard(item, { label })));
+    if (count) count.textContent = `${filtered.length} ${filtered.length === 1 ? 'resource' : 'resources'}`;
+    setStatus('');
+  };
+
+  if (filters) {
+    filters.addEventListener('click', event => {
+      const button = event.target.closest('.filter');
+      if (!button) return;
+      category = button.dataset.category;
+      Array.from(filters.querySelectorAll('.filter')).forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+      render();
+    });
+  }
+  if (search) {
+    let debounce;
+    search.addEventListener('input', () => {
+      window.clearTimeout(debounce);
+      debounce = window.setTimeout(() => { term = search.value.trim().toLowerCase(); render(); }, 140);
+    });
+  }
+
+  skeletons(3, list);
+  setStatus('Loading…');
+  fetchPublished(lockType).then(data => {
+    items = data;
+    render();
+  }).catch(error => {
+    console.error('Library could not load:', error);
+    list.replaceChildren();
+    list.hidden = true;
+    setStatus('The library is temporarily unavailable. Please check back shortly, or contact the ministry.', true);
+  });
+}
+
+initLibrary({
+  listId: 'article-list',
+  statusId: 'article-status',
+  filtersId: 'article-filters',
+  searchId: 'article-search',
+  countId: 'article-count',
+  lockType: 'article',
+  label: 'READ FULL ARTICLE',
+  emptyTitle: 'Something meaningful is taking root.',
+  emptyText: 'Articles and teachings will be shared here as they become available. We look forward to growing in faith with you.'
+});
+initLibrary({
+  listId: 'study-list',
+  statusId: 'study-status',
+  filtersId: 'study-filters',
+  lockType: 'study',
+  label: 'OPEN BIBLE STUDY',
+  emptyTitle: 'Bible studies are being prepared.',
+  emptyText: 'Structured studies will appear here as they are published. In the meantime, explore the article library or get in touch with the ministry.'
+});
+
+/* ============================================================
+   Homepage: latest articles
+   ============================================================ */
+const homeList = $('#home-articles');
+if (homeList) {
+  fetchPublished('article').then(data => {
+    homeList.replaceChildren();
+    if (!data.length) {
+      const empty = create('div', 'empty-state', '');
+      empty.append(create('span', 'empty-icon', '✦'));
+      const block = create('div', '');
+      block.append(create('h3', '', 'Something meaningful is taking root.'), create('p', '', 'Articles and teachings will be shared here as they become available.'));
+      empty.append(block);
+      homeList.append(empty);
+      return;
+    }
+    data.slice(0, 3).forEach(item => homeList.append(articleCard(item)));
+  }).catch(() => {
+    homeList.replaceChildren();
+    const empty = create('div', 'empty-state', '');
+    empty.append(create('span', 'empty-icon', '✦'));
+    const block = create('div', '');
+    block.append(create('h3', '', 'The library is resting.'), create('p', '', 'Articles are temporarily unavailable. Please check back shortly.'));
+    empty.append(block);
+    homeList.append(empty);
+  });
+}
+
+/* ============================================================
+   Article reader page
+   ============================================================ */
+function renderProse(container, body) {
+  container.replaceChildren();
+  body.split(/\n\s*\n/).forEach(block => {
+    const text = block.trim();
+    if (!text) return;
+    const lines = text.split('\n').map(line => line.trim()).filter(Boolean);
+    if (lines.length > 1 && lines.every(line => /^[-*•]\s+/.test(line))) {
+      const ul = document.createElement('ul');
+      lines.forEach(line => ul.append(create('li', '', line.replace(/^[-*•]\s+/, ''))));
+      container.append(ul);
+      return;
+    }
+    if (lines.length > 1 && lines.every(line => /^\d+[.)]\s+/.test(line))) {
+      const ol = document.createElement('ol');
+      lines.forEach(line => ol.append(create('li', '', line.replace(/^\d+[.)]\s+/, ''))));
+      container.append(ol);
+      return;
+    }
+    const heading = /^#{2,3}\s+(.*)$/.exec(text);
+    if (heading) {
+      container.append(create('h2', '', heading[1]));
+      return;
+    }
+    if (/^>\s+/.test(text)) {
+      const quote = document.createElement('blockquote');
+      quote.textContent = text.replace(/^>\s+/gm, '');
+      container.append(quote);
+      return;
+    }
+    container.append(create('p', '', text.replace(/\n/g, ' ')));
+  });
+}
+
+const readerHeader = $('#reader-header');
+if (readerHeader) {
+  const slug = new URLSearchParams(window.location.search).get('slug');
+  const body = $('#article-body');
+  const setReaderMessage = (title, text) => {
+    readerHeader.replaceChildren(create('h1', '', title), create('p', 'reader-deck', text));
+    const cta = $('#reader-cta');
+    if (cta) cta.hidden = false;
+    const next = $('#next-article');
+    if (next) next.hidden = true;
+  };
+  (async () => {
+    try {
+      if (!slug) throw new Error('missing');
+      const data = await fetchPublished(null, { withBody: true });
+      const item = data.find(entry => entry.slug === slug);
+      if (!item) throw new Error('not-found');
+      document.title = `${item.title} | ${site.ministryName || 'Rev. Dr. Elizabeth Ofosu Ministries'}`;
+      const meta = $('#reader-header');
+      meta.replaceChildren();
+      const metaRow = create('p', 'article-meta', '');
+      metaRow.append(create('span', '', item.category || 'Article'));
+      if (item.date) metaRow.append(create('span', 'dot', ''), create('span', '', item.date));
+      meta.append(metaRow, create('h1', '', item.title));
+      if (item.excerpt) meta.append(create('p', 'reader-deck', item.excerpt));
+      const crumb = $('#breadcrumb-title');
+      if (crumb) crumb.textContent = item.title;
+      const description = $('meta[name="description"]');
+      if (description) description.setAttribute('content', item.excerpt || item.title);
+
+      if (item.coverPath) {
+        const cover = $('#reader-cover');
+        cover.hidden = false;
+        cover.replaceChildren();
+        const frame = create('div', 'article-cover', '');
+        decorateCover(frame, { coverPath: item.coverPath, category: '' });
+        cover.append(frame);
+        $('#reader-main').classList.remove('no-cover');
+      }
+      renderProse(body, item.body);
+      $('#article-end').hidden = false;
+      $('#reader-cta').hidden = false;
+      const endAuthor = $('#article-end .author-line small');
+      if (endAuthor) endAuthor.textContent = item.type === 'study' ? 'Bible Study Author' : 'Author & Teacher of the Word';
+
+      const related = data.filter(entry => entry.slug !== slug && entry.type === item.type).slice(0, 3);
+      if (related.length) {
+        $('#next-article').hidden = false;
+        const target = $('#next-articles');
+        related.forEach(entry => target.append(articleCard(entry)));
+      }
+      if (item.type === 'study') {
+        const back = $('.breadcrumb a:nth-of-type(2)');
+        if (back) { back.href = 'studies.html'; back.textContent = 'Bible Studies'; }
+        const heroLink = $('#reader-cta a.button');
+        if (heroLink) { heroLink.href = 'studies.html'; heroLink.innerHTML = 'All Bible studies <span>↗</span>'; }
+      }
+    } catch {
+      setReaderMessage('Article not found', 'This article may have moved or is not currently published. Browse the library for the latest teaching.');
+      body.replaceChildren();
+      const status = $('.library-status');
+      if (status) status.textContent = 'The requested article could not be found.';
+    }
+  })();
+}
+
+/* ============================================================
+   Video teachings
+   ============================================================ */
+const videoList = $('#video-list');
+if (videoList) {
+  const status = $('#video-status');
+  const empty = $('#video-empty');
+  const slots = $('#video-slots');
+  const channel = $('#youtube-channel');
+  const channelUrl = site.youtubeChannel || '';
+  if (channel && channelUrl) {
+    channel.href = channelUrl;
+    channel.hidden = false;
+    channel.target = '_blank';
+    channel.rel = 'noopener';
+  }
+  const setStatus = (text, error = false) => {
+    if (!status) return;
+    status.textContent = text || '';
+    status.hidden = !text;
+    status.classList.toggle('error', Boolean(error));
+  };
+  fetchVideos().then(items => {
+    videoList.replaceChildren();
+    if (!items.length) {
+      videoList.hidden = true;
+      empty.hidden = false;
+      if (slots) slots.hidden = false;
+      setStatus('');
+      return;
+    }
+    items.forEach(item => {
+      const card = create('article', 'video-card', '');
+      const thumb = create('button', 'video-thumb', '');
+      thumb.type = 'button';
+      thumb.setAttribute('aria-label', `Play ${item.title}`);
+      const img = document.createElement('img');
+      img.src = `https://i.ytimg.com/vi/${item.youtube_id}/hqdefault.jpg`;
+      img.alt = '';
+      img.loading = 'lazy';
+      img.width = 480;
+      img.height = 360;
+      const badge = create('span', 'play-badge', '');
+      badge.append(create('span', '', '▶'));
+      thumb.append(img, badge);
+      thumb.addEventListener('click', () => {
+        const frame = create('div', '');
+        const iframe = document.createElement('iframe');
+        iframe.src = `https://www.youtube-nocookie.com/embed/${item.youtube_id}?autoplay=1&rel=0`;
+        iframe.title = item.title;
+        iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+        iframe.allowFullscreen = true;
+        iframe.loading = 'lazy';
+        thumb.replaceChildren(iframe);
+        thumb.disabled = false;
+        thumb.style.cursor = 'default';
+      }, { once: true });
+      const body = create('div', 'video-body', '');
+      body.append(create('h3', '', item.title));
+      if (item.description) body.append(create('p', '', item.description));
+      card.append(thumb, body);
+      videoList.append(card);
+    });
+    setStatus('');
+  }).catch(() => {
+    videoList.replaceChildren();
+    videoList.hidden = true;
+    if (empty) {
+      empty.hidden = false;
+      const heading = $('h3', empty);
+      if (heading) heading.textContent = 'Video teachings are temporarily unavailable.';
+    }
+    setStatus('The video library could not load. Please check back shortly.', true);
+  });
+}
+
+/* ============================================================
+   Free ebooks
+   ============================================================ */
+const freeBooks = $('#free-books');
+if (freeBooks) {
+  if (!configured) {
+    freeBooks.replaceChildren();
+    freeBooks.append(create('div', 'book-empty', 'The ebook library is being prepared. Please check back soon.'));
+  } else {
+    supabase.from('ministry_free_books').select('title,description,file_path').order('created_at', { ascending: false })
+      .then(({ data, error }) => {
+        if (error) throw error;
+        freeBooks.replaceChildren();
+        if (!data || !data.length) {
+          freeBooks.append(create('div', 'book-empty', 'No free ebooks have been uploaded yet. Please check back soon.'));
+          return;
+        }
+        data.forEach(book => {
+          const card = create('article', 'book-card', '');
+          card.append(create('span', 'book-icon', '✦'), create('p', 'eyebrow', 'FREE EBOOK'), create('h3', '', book.title));
+          if (book.description) card.append(create('p', '', book.description));
+          const link = create('a', 'button book-download', 'Download ebook ↓');
+          link.href = supabase.storage.from('ministry-free-books').getPublicUrl(book.file_path, { download: true }).data.publicUrl;
+          link.setAttribute('download', '');
+          card.append(link);
+          freeBooks.append(card);
+        });
+      })
+      .catch(() => {
+        freeBooks.replaceChildren();
+        freeBooks.append(create('div', 'book-empty', 'Books are temporarily unavailable. Please check back later.'));
+      });
+  }
+}
+
+/* ============================================================
+   Testimonies
+   ============================================================ */
+const testimonyList = $('#testimony-list');
+if (testimonyList) {
+  const placeholder = testimonyList.innerHTML;
+  if (configured) {
+    supabase.from('ministry_testimonies').select('display_name,testimony,submitted_at,is_example').eq('approved', true).order('submitted_at', { ascending: false })
+      .then(({ data, error }) => {
+        if (error) throw error;
+        if (!data || !data.length) return;
+        testimonyList.replaceChildren();
+        data.forEach(item => {
+          const card = create('article', 'testimony-card', '');
+          if (item.is_example) card.append(create('p', 'example-label', 'Illustrative story'));
+          card.append(create('span', 'testimony-quote', '“'), create('p', 'testimony-text', item.testimony), create('strong', 'testimony-author', '— ' + item.display_name));
+          testimonyList.append(card);
+        });
+      })
+      .catch(() => { testimonyList.innerHTML = placeholder; });
+  }
+}
+const containsLink = value => /(?:[a-z][a-z0-9+.-]*\s*:\s*\/\/|www\s*[.．。]|[\p{L}\p{N}_-]+[.．。][\p{L}]{2,}|[\p{L}\p{N}_-]+\s*[.．。]\s+(?:com|org|net|edu|gov|gh|uk|io|co|app)\b|[\p{L}\p{N}_.+-]+\s*@\s*[\p{L}\p{N}.-]+|\d{1,3}(?:\.\d{1,3}){3}|[\p{L}\p{N}_-]+\s*(?:\[dot\]|\(dot\)|\s+dot\s+)\s*[\p{L}]{2,})/iu.test(value);
+const testimonyForm = $('#testimony-form');
+if (testimonyForm) {
+  testimonyForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const feedback = $('#testimony-feedback');
+    feedback.className = 'form-feedback';
+    if (!configured) { feedback.textContent = 'The submission service is unavailable right now. Please try again later.'; return; }
+    const name = $('#testimony-name').value.trim();
+    const testimony = $('#testimony-message').value.trim();
+    if (!name || testimony.length < 10) { feedback.textContent = 'Please enter a name and at least 10 characters for your testimony.'; return; }
+    if (containsLink(name) || containsLink(testimony)) { feedback.textContent = 'Please remove links, website addresses and email addresses from your name and testimony.'; return; }
+    const button = testimonyForm.querySelector('button');
+    button.disabled = true;
+    feedback.textContent = 'Sending your testimony…';
+    try {
+      const { error } = await supabase.from('ministry_testimonies').insert({ display_name: name, testimony, consent: true });
+      if (error) throw error;
+      testimonyForm.reset();
+      feedback.className = 'form-feedback success';
+      feedback.textContent = 'Thank you. Your testimony has been sent to the ministry for review; it is not yet public.';
+    } catch (error) {
+      if (error.code === '23505') feedback.textContent = 'This testimony has already been submitted. Please do not send it again.';
+      else if (error.code === '23514' && String(error.message).includes('ministry_testimonies_no_links')) feedback.textContent = 'Please remove links, website addresses and email addresses from your name and testimony.';
+      else feedback.textContent = 'We couldn’t send your testimony. Please try again later.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
+/* ============================================================
+   Giving — reads links from public/site-config.js
+   ============================================================ */
+const giveGrid = $('#give-grid');
+if (giveGrid) {
+  const giving = site.giving || {};
+  const sources = {
+    paystack: { url: giving.paystackUrl, pending: 'Paystack link coming soon' },
+    cashapp: { url: giving.cashAppTag, pending: 'Cash App tag coming soon' },
+    paypal: { url: giving.paypalUrl, pending: 'PayPal link coming soon' }
+  };
+  const makeHref = (key, value) => {
+    if (!value) return '';
+    if (key === 'cashapp') return /^https?:/i.test(value) ? value : `https://cash.app/${value.replace(/^\$/, '$')}`;
+    return /^https?:/i.test(value) ? value : `https://${value}`;
+  };
+  let anyLive = false;
+  Object.entries(sources).forEach(([key, source]) => {
+    const card = giveGrid.querySelector(`[data-give="${key}"]`);
+    if (!card) return;
+    const button = card.querySelector('[data-link]');
+    const handle = card.querySelector('[data-handle]');
+    if (source.url) {
+      anyLive = true;
+      button.href = makeHref(key, source.url);
+      button.target = '_blank';
+      button.rel = 'noopener';
+      button.setAttribute('aria-label', `${button.dataset.label || 'Give'} — opens in a new tab`);
+      if (key === 'cashapp' && handle) {
+        handle.hidden = false;
+        handle.textContent = source.url;
+      }
+    } else {
+      card.classList.add('is-pending');
+      button.href = 'contact.html';
+      button.removeAttribute('target');
+      button.innerHTML = `${source.pending} <span>→</span>`;
+      button.setAttribute('aria-label', `${source.pending} — contact the ministry`);
+    }
+  });
+  const note = $('#give-note');
+  if (note && anyLive) note.textContent = 'Thank you for giving. All gifts are received with gratitude and used prayerfully for the work of the ministry.';
+}
+
+/* ============================================================
+   Contact form — posts to the ministry-contact function
+   ============================================================ */
+const contactForm = $('#contact-form');
+if (contactForm) {
+  let endpoint = (window.MINISTRY_SETUP && window.MINISTRY_SETUP.contactEndpoint) || '';
+  if (!endpoint && configured) endpoint = `${window.MINISTRY_SUPABASE.url.replace(/\/$/, '')}/functions/v1/${(window.MINISTRY_SETUP && window.MINISTRY_SETUP.contactFunction) || 'ministry-contact'}`;
+  contactForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const feedback = $('#contact-feedback');
+    feedback.className = 'form-feedback';
+    const name = $('#contact-name').value.trim();
+    const email = $('#contact-email').value.trim();
+    const subject = $('#contact-subject').value.trim();
+    const message = $('#contact-message').value.trim();
+    const website = $('#contact-website').value;
+    if (!name || !email || message.length < 10) {
+      feedback.textContent = 'Please enter your name, a valid email address, and a message of at least 10 characters.';
+      return;
+    }
+    if (website) {
+      feedback.textContent = 'Your message could not be sent. Please try again.';
+      return;
+    }
+    if (!endpoint) {
+      const mail = site.email || 'revdrelizabethamaofosuministries@gmail.com';
+      feedback.innerHTML = `The online form is not connected yet. Please email <a href="mailto:${escapeAttr(mail)}" style="text-decoration:underline">${mail}</a> or message the ministry on WhatsApp.`;
+      return;
+    }
+    const button = $('#contact-submit');
+    button.disabled = true;
+    feedback.textContent = 'Sending your message…';
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, subject, message, website })
+      });
+      let payload = null;
+      try { payload = await response.json(); } catch { payload = null; }
+      if (!response.ok) throw new Error((payload && payload.error) || 'send-failed');
+      contactForm.reset();
+      feedback.className = 'form-feedback success';
+      feedback.textContent = 'Thank you — your message has reached the ministry. We will reply to your email as soon as possible.';
+    } catch {
+      feedback.textContent = `We couldn’t send your message just now. Please try again, or email ${site.email || 'the ministry'} directly.`;
+    } finally {
+      button.disabled = false;
+    }
+  });
+}

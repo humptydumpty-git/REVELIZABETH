@@ -1,6 +1,18 @@
 # Rev. Dr. Elizabeth Ofosu Ministries
 
-A responsive multi-page ministry website with an article and testimony moderation studio. The book library supports public free PDF and EPUB downloads; the paid section is a coming-soon placeholder. The supplied logo, portrait and contact details are used on the public site. The home-page hero uses the supplied portrait; the unused landscape asset is AI-generated.
+A responsive multi-page ministry website with a full publishing studio for the owner.
+**Theme:** royal purple & gold. **Public pages:** Home, Articles, Bible Studies, Video Teachings,
+Testimonies, Books, Give, About the Ministry, About the Author, Contact.
+
+The owner signs in at `/admin` to write articles and Bible studies (with cover images and their
+own page addresses), add YouTube video teachings, moderate testimonies, upload free ebooks and
+read contact-form messages — no developer needed. A private contact form, a giving page for
+Paystack / Cash App / PayPal and optimised local images are included.
+
+## Owner documentation
+
+See **[docs/OWNER-GUIDE.md](docs/OWNER-GUIDE.md)** for step-by-step publishing instructions,
+giving links, video teachings and account security in plain language.
 
 ## Preview and build
 
@@ -29,9 +41,28 @@ The dashboard is configured for the approved shared Supabase project. The two mi
 - **Password recovery requires additional setup:** configure a production SMTP provider in Supabase Auth and allow the deployed `https://.../admin-preview.html` URL in Auth redirect URLs. Supabase's default email service has recipient and rate restrictions and may not deliver to Elizabeth. The existing project's default redirect belongs to another app; do not replace it or broadly change shared settings without considering that app. The studio sends an explicit redirect to its current page, so each approved preview or production URL must be allowlisted. Do not enter SMTP credentials into this repository or chat. Test delivery, expired links, and the full reset flow with the real mailbox after configuration. Until then, reset email delivery is not guaranteed.
 - The browser uses only a publishable key from `public/config.js`. Never place a secret or service-role key there. Deploy over HTTPS. RLS—not secrecy of the URL or publishable key—protects drafts and editing.
 - Before launch, test first sign-in/password change, reset link, drafts, publication, unpublishing, deletion, sign-out, and a non-editor account's inability to access drafts or edit articles. Remove test content afterward. Back up content and review access regularly.
-- For a new Supabase project, apply `supabase/001_articles.sql`, `supabase/002_editor_password_change.sql`, `supabase/003_testimonies.sql`, `supabase/004_books.sql`, `supabase/005_testimony_protection.sql`, and `supabase/006_testimony_link_matching.sql` before granting editors.
+- For a new Supabase project, apply the migrations in order before granting editors:
+  `001_articles.sql`, `002_editor_password_change.sql`, `003_testimonies.sql`, `004_books.sql`,
+  `005_testimony_protection.sql`, `006_testimony_link_matching.sql`, and
+  `007_article_pages_videos_messages.sql`. Migration 007 adds article slugs and cover images,
+  a `content_type` column that separates articles from Bible studies, the public
+  `ministry-covers` storage bucket, the `ministry_videos` table (RLS: public reads published
+  rows only) and the private `ministry_messages` inbox.
 
-The studio supports plain-text articles, paragraphs, categories, previews, drafts, publication, unpublishing and deletion. Published articles appear without redeploying. The article text is rendered as text, not HTML. The studio does not currently provide image uploads, scheduling, revision history or MFA enrollment.
+The studio supports plain-text articles and Bible studies, categories, short descriptions,
+cover-image uploads (public `ministry-covers` bucket, editors only), custom web addresses,
+previews, drafts, publication, unpublishing and deletion. Published items appear instantly, on
+their own page (`article.html?slug=…`), without redeploying. Text is rendered as text, never as
+HTML, so published content cannot inject scripts. Sub-headings (`## `), pull quotes (`> `) and
+lists (`- ` / `1. `) are supported formatting. The studio does not provide scheduling, revision
+history or MFA enrollment.
+
+## Video teachings
+
+The **Video Teachings** tab stores a title, description and YouTube ID in `ministry_videos`.
+The public page embeds each video with `youtube-nocookie.com` and only loads the player when a
+visitor presses play, so the page stays fast. Public visitors can read published rows; only
+editors can add, hide or delete them.
 
 ## Unconfigured fallback
 
@@ -45,7 +76,32 @@ Visitors may submit a chosen display name and testimony from `testimonies.html`.
 
 ## Contact
 
-The contact page provides a direct email link, which opens the visitor's own email application, and a WhatsApp icon/link. No contact form or in-page email delivery is configured. Password-reset emails still require the separate SMTP setup described above.
+The contact page provides the ministry email, a WhatsApp link and a **secure contact form**.
+The form posts to the `ministry-contact` Supabase Edge Function, which:
+
+1. rejects requests with the hidden honeypot field filled (silent bot protection),
+2. validates the name, email and message length,
+3. stores the message in the private `ministry_messages` table (readable only by editors,
+   in the studio's **Messages** tab), and
+4. optionally emails a notification when `RESEND_API_KEY` and `CONTACT_TO_EMAIL` secrets are set.
+
+Deploy the function with:
+
+```sh
+supabase functions deploy ministry-contact --no-verify-jwt --project-ref <project-ref>
+```
+
+Optional secrets: `RESEND_API_KEY`, `CONTACT_TO_EMAIL`, `CONTACT_FROM`. Until email is
+configured, messages are still captured and visible in the studio. The function's allowed
+origins list covers the production aliases; add new deployment domains there before use.
+Password-reset emails still require the separate SMTP setup described above.
+
+## Giving
+
+`public/site-config.js` holds the public giving links. Paste the Paystack page URL, the Cash App
+cashtag (`$Name`) and the PayPal.me URL; the Give page wires each button automatically and shows
+“Coming soon” (linking to the contact page) for anything still blank. The site never processes or
+stores payment details. See the owner guide for exact syntax.
 
 ## Free ebooks and mobile installation
 
