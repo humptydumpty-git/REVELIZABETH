@@ -3,3 +3,5 @@ export const recoveryLink = new URLSearchParams(window.location.hash.slice(1)).g
 const config = window.MINISTRY_SUPABASE || {};
 export const configured = Boolean(config.url && config.publishableKey);
 export const supabase = configured ? createClient(config.url, config.publishableKey) : null;
+export const site = window.MINISTRY_SITE || {};
+export const setup = window.MINISTRY_SETUP || {};

@@ -1,265 +1,778 @@
-import { configured, supabase, recoveryLink } from './client.js';
-const $ = selector => document.querySelector(selector);
+import { configured, supabase, recoveryLink, site } from './client.js';
+
+const $ = (selector, root = document) => root.querySelector(selector);
 const login = $('#login-panel');
 const workspace = $('#workspace');
 const form = $('#editor-form');
 const feedback = $('#feedback');
+const libraryTitle = $('#library-title');
+const newButton = $('#new-article');
+
 let articles = [];
+let videos = [];
 let currentId = null;
+let currentType = 'article';
+let currentCoverPath = '';
 let dirty = false;
-function message(text, error = false) { feedback.textContent = text; feedback.classList.toggle('error', error); }
-function canDiscard() { return !dirty || window.confirm('You have unsaved changes. Discard them?'); }
+
+function message(text, error = false) {
+  feedback.textContent = text;
+  feedback.classList.toggle('error', error);
+}
+function canDiscard() {
+  return !dirty || window.confirm('You have unsaved changes. Discard them?');
+}
+
+/* ---------- editor ---------- */
 function resetEditor() {
-  form.reset(); currentId = null; dirty = false;
-  form.hidden = true; $('#editor-empty').hidden = false;
+  if (!form) return;
+  form.reset();
+  currentId = null;
+  currentType = 'article';
+  currentCoverPath = '';
+  dirty = false;
+  form.hidden = true;
+  $('#editor-empty').hidden = false;
+  renderCoverPreview('');
   renderList();
+}
+function setType(type) {
+  currentType = type;
+  const select = $('#content-type');
+  if (select) select.value = type;
+  const label = type === 'study' ? 'Bible study' : 'article';
+  $('#editor-form-heading').textContent = currentId ? `Edit ${label}` : `Write a ${label}`;
 }
 function openEditor(article = null) {
   if (!canDiscard()) return;
-  form.reset(); currentId = article?.id || null; dirty = false;
-  $('#editor-empty').hidden = true; form.hidden = false;
+  form.reset();
+  currentId = article?.id || null;
+  dirty = false;
+  $('#editor-empty').hidden = true;
+  form.hidden = false;
+  currentCoverPath = article?.cover_path || '';
   $('#article-title-input').value = article?.title || '';
   $('#category').value = article?.category || 'Theological Articles';
   $('#excerpt').value = article?.excerpt || '';
   $('#body').value = article?.body || '';
-  $('#editor-status').textContent = article ? (article.published ? 'PUBLISHED ARTICLE' : 'DRAFT ARTICLE') : 'NEW ARTICLE';
-  $('#editor-heading').textContent = article ? 'Edit article' : 'Write an article';
+  $('#slug-input').value = article?.slug || '';
+  $('#content-type').value = article?.content_type || currentType;
+  currentType = article?.content_type || currentType;
+  $('#editor-status').textContent = article ? (article.published ? 'PUBLISHED' : 'DRAFT') : 'NEW';
+  $('#editor-form-heading').textContent = `${article ? 'Edit' : 'Write'} ${currentType === 'study' ? 'Bible study' : 'article'}`;
   $('#delete-article').hidden = !article;
-  $('#publish').textContent = article?.published ? 'Update published article ↗' : 'Publish article ↗';
+  $('#view-article').hidden = !(article && article.published);
+  if (article && article.published) $('#view-article').href = `article.html?slug=${encodeURIComponent(article.slug)}`;
+  $('#publish').textContent = article?.published ? 'Update & keep published ↗' : 'Publish ↗';
   $('#save-draft').textContent = article?.published ? 'Unpublish & save draft' : 'Save as draft';
-  message(''); renderList();
+  updateExcerptCount();
+  renderCoverPreview(currentCoverPath);
+  message('');
+  renderList();
   $('#article-title-input').focus();
 }
+function updateExcerptCount() {
+  const count = $('#excerpt-count');
+  if (count) count.textContent = `${$('#excerpt').value.length} / 500`;
+}
+function renderCoverPreview(path) {
+  const image = $('#cover-preview');
+  const empty = $('#cover-empty');
+  const remove = $('#cover-remove');
+  if (!image) return;
+  if (path && configured) {
+    image.src = supabase.storage.from('ministry-covers').getPublicUrl(path).data.publicUrl;
+    image.hidden = false;
+    if (empty) empty.hidden = true;
+    if (remove) remove.hidden = false;
+  } else {
+    image.removeAttribute('src');
+    image.hidden = true;
+    if (empty) empty.hidden = false;
+    if (remove) remove.hidden = true;
+  }
+}
 function renderList() {
-  const list = $('#article-list-admin'); list.replaceChildren();
-  $('#article-count').textContent = String(articles.length);
-  $('#library-empty').hidden = articles.length > 0;
-  articles.forEach(article => {
-    const button = document.createElement('button'); button.type = 'button';
+  const list = $('#article-list-admin');
+  if (!list) return;
+  list.replaceChildren();
+  const filtered = articles.filter(article => (article.content_type || 'article') === currentType);
+  const types = new Set(articles.map(article => article.content_type || 'article'));
+  const total = types.has('article') ? articles.filter(article => (article.content_type || 'article') === 'article').length : 0;
+  const studies = types.has('study') ? articles.filter(article => article.content_type === 'study').length : 0;
+  const badgeArticle = $('#tab-count-articles');
+  const badgeStudy = $('#tab-count-studies');
+  if (badgeArticle) badgeArticle.textContent = total ? ` ${total}` : '';
+  if (badgeStudy) badgeStudy.textContent = studies ? ` ${studies}` : '';
+  $('#article-count').textContent = String(filtered.length);
+  $('#library-empty').hidden = filtered.length > 0;
+  if (libraryTitle) libraryTitle.textContent = currentType === 'study' ? 'Your Bible studies' : 'Your articles';
+  if (newButton) newButton.textContent = currentType === 'study' ? '＋ New Bible study' : '＋ New article';
+  filtered.forEach(article => {
+    const button = document.createElement('button');
+    button.type = 'button';
     button.className = 'library-item' + (article.id === currentId ? ' active' : '');
-    const title = document.createElement('strong'); title.textContent = article.title;
-    const status = document.createElement('small'); status.textContent = `${article.published ? 'PUBLISHED' : 'DRAFT'} · ${article.category}`;
-    button.append(title, status); button.addEventListener('click', () => openEditor(article)); list.append(button);
+    const title = document.createElement('strong');
+    title.textContent = article.title;
+    const status = document.createElement('small');
+    status.textContent = `${article.published ? 'PUBLISHED' : 'DRAFT'} · ${article.category}${article.cover_path ? ' · COVER' : ''}`;
+    button.append(title, status);
+    button.addEventListener('click', () => openEditor(article));
+    list.append(button);
   });
 }
 async function loadArticles() {
-  const { data, error } = await supabase.from('ministry_articles').select('*').order('updated_at', { ascending: false });
+  const { data, error } = await supabase.from('ministry_articles')
+    .select('id,title,category,excerpt,body,published,slug,cover_path,content_type,updated_at')
+    .order('updated_at', { ascending: false });
   if (error) throw error;
-  articles = data; renderList();
+  articles = data || [];
+  renderList();
 }
+
+/* ---------- auth panels ---------- */
 const resetPanel = $('#reset-panel');
 const changePanel = $('#change-panel');
 let recoveryMode = recoveryLink || sessionStorage.getItem('ministry-password-recovery') === 'yes';
 if (recoveryLink) sessionStorage.setItem('ministry-password-recovery', 'yes');
 function showPanel(panel) {
-  [login, resetPanel, changePanel, workspace].forEach(item => { item.hidden = item !== panel; });
+  [login, resetPanel, changePanel, workspace].forEach(item => { if (item) item.hidden = item !== panel; });
 }
 async function showWorkspace() {
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionError || !sessionData.session) {
     if (recoveryMode) {
-      recoveryMode = false; sessionStorage.removeItem('ministry-password-recovery');
+      recoveryMode = false;
+      sessionStorage.removeItem('ministry-password-recovery');
       message('The reset link is invalid or expired. Please request a new one.', true);
     }
-    showPanel(login); $('#signout').hidden = true; return;
+    showPanel(login);
+    $('#signout').hidden = true;
+    return;
   }
   const { data: status, error } = await supabase.rpc('ministry_editor_status');
   if (error) {
-    showPanel(login); $('#signout').hidden = false;
-    message('Could not verify editor access. Please try again.', true); return;
+    showPanel(login);
+    $('#signout').hidden = false;
+    message('Could not verify editor access. Please try again.', true);
+    return;
   }
   if (status === 'unauthorized') {
     await supabase.auth.signOut({ scope: 'local' });
-    recoveryMode = false; sessionStorage.removeItem('ministry-password-recovery');
-    showPanel(login); $('#signout').hidden = true;
-    message('This account does not have editor access. Contact the ministry administrator.', true); return;
+    recoveryMode = false;
+    sessionStorage.removeItem('ministry-password-recovery');
+    showPanel(login);
+    $('#signout').hidden = true;
+    message('This account does not have editor access. Contact the ministry administrator.', true);
+    return;
   }
   if (recoveryMode || status === 'password_change_required') {
-    $('#change-description').textContent = recoveryMode ? 'Choose a new password for your account.' : 'Before entering the studio for the first time, choose a new password that only you know.';
-    showPanel(changePanel); $('#signout').hidden = false; message(''); return;
+    $('#change-description').textContent = recoveryMode
+      ? 'Choose a new password for your account.'
+      : 'Your account still uses a temporary password. Choose a new password that only you know.';
+    showPanel(changePanel);
+    $('#signout').hidden = false;
+    message('');
+    return;
   }
-  if (status !== 'ready') { showPanel(login); message('Could not verify editor access. Please contact the administrator.', true); return; }
+  if (status !== 'ready') {
+    showPanel(login);
+    message('Could not verify editor access. Please contact the administrator.', true);
+    return;
+  }
   try {
     await loadArticles();
-    showPanel(workspace); $('#signout').hidden = false;
+    showPanel(workspace);
+    $('#signout').hidden = false;
     message('');
-  } catch { showPanel(login); $('#signout').hidden = false; message('Could not load articles. Check the publishing service setup and try again.', true); }
+  } catch {
+    showPanel(login);
+    $('#signout').hidden = false;
+    message('Could not load articles. Check the publishing service setup and try again.', true);
+  }
 }
-if (!configured) $('#setup-notice').hidden = false;
-else {
-  supabase.auth.onAuthStateChange((event) => {
+
+if (!configured) {
+  $('#setup-notice').hidden = false;
+} else {
+  supabase.auth.onAuthStateChange(event => {
     if (event === 'PASSWORD_RECOVERY') {
-      recoveryMode = true; sessionStorage.setItem('ministry-password-recovery', 'yes');
+      recoveryMode = true;
+      sessionStorage.setItem('ministry-password-recovery', 'yes');
       setTimeout(() => showWorkspace().catch(() => message('Could not verify the reset link. Please request another.', true)), 0);
     }
   });
-  showWorkspace().catch(() => { showPanel(login); message('Could not connect to the publishing service. Please try again.', true); });
+  showWorkspace().catch(() => {
+    showPanel(login);
+    message('Could not connect to the publishing service. Please try again.', true);
+  });
 }
+
 $('#login-form').addEventListener('submit', async event => {
   event.preventDefault();
-  const button = event.currentTarget.querySelector('button'); button.disabled = true; message('Signing in…');
+  const button = event.currentTarget.querySelector('button');
+  button.disabled = true;
+  message('Signing in…');
   try {
     const { error } = await supabase.auth.signInWithPassword({ email: $('#email').value.trim(), password: $('#password').value });
     $('#password').value = '';
-    if (error) { message('Sign-in failed. Check your details or contact the administrator.', true); return; }
+    if (error) {
+      message('Sign-in failed. Check your details or contact the administrator.', true);
+      return;
+    }
     await showWorkspace();
-  } catch { message('Could not connect. Please try again.', true); }
-  finally { button.disabled = false; }
+  } catch {
+    message('Could not connect. Please try again.', true);
+  } finally {
+    button.disabled = false;
+  }
 });
-$('#forgot-password').addEventListener('click', () => { $('#reset-email').value = $('#email').value; showPanel(resetPanel); message(''); });
+$('#forgot-password').addEventListener('click', () => {
+  $('#reset-email').value = $('#email').value;
+  showPanel(resetPanel);
+  message('');
+});
 $('#back-to-login').addEventListener('click', () => { showPanel(login); message(''); });
 $('#reset-form').addEventListener('submit', async event => {
   event.preventDefault();
-  const button = event.currentTarget.querySelector('button'); button.disabled = true; message('Requesting a reset link…');
+  const button = event.currentTarget.querySelector('button');
+  button.disabled = true;
+  message('Requesting a reset link…');
   try {
     const redirectTo = new URL('admin-preview.html', window.location.href.split('?')[0].split('#')[0]).href;
     const { error } = await supabase.auth.resetPasswordForEmail($('#reset-email').value.trim(), { redirectTo });
     if (error) throw error;
     message('If the account is eligible, a reset link has been requested. Check your inbox and spam folder.');
-  } catch { message('Could not request a reset link. Please try again later or contact the administrator.', true); }
-  finally { button.disabled = false; }
+  } catch {
+    message('Could not request a reset link. Please try again later or contact the administrator.', true);
+  } finally {
+    button.disabled = false;
+  }
 });
 $('#change-form').addEventListener('submit', async event => {
   event.preventDefault();
   const password = $('#new-password').value;
   if (password.length < 6) { message('Use at least 6 characters.', true); return; }
   if (password !== $('#confirm-password').value) { message('The passwords do not match.', true); return; }
-  const button = event.currentTarget.querySelector('button'); button.disabled = true; message('Changing password…');
+  const button = event.currentTarget.querySelector('button');
+  button.disabled = true;
+  message('Changing password…');
   try {
     const { error } = await supabase.auth.updateUser({ password });
     if (error) throw error;
     event.currentTarget.reset();
-    recoveryMode = false; sessionStorage.removeItem('ministry-password-recovery');
+    recoveryMode = false;
+    sessionStorage.removeItem('ministry-password-recovery');
     const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
-    if (signOutError) { message('Password changed, but sign-out failed. Please sign out and sign in again.', true); return; }
-    showPanel(login); $('#signout').hidden = true; message('Password changed. Please sign in with your new password.');
-  } catch { message('Could not change your password. Try a different password or request a new reset link.', true); }
-  finally { button.disabled = false; }
+    if (signOutError) {
+      message('Password changed, but sign-out failed. Please sign out and sign in again.', true);
+      return;
+    }
+    showPanel(login);
+    $('#signout').hidden = true;
+    message('Password changed. Please sign in with your new password.');
+  } catch {
+    message('Could not change your password. Try a different password or request a new reset link.', true);
+  } finally {
+    button.disabled = false;
+  }
 });
 $('#signout').addEventListener('click', async () => {
   if (!canDiscard()) return;
   const { error } = await supabase.auth.signOut({ scope: 'local' });
   if (error) { message('Could not sign out. Please try again.', true); return; }
-  recoveryMode = false; sessionStorage.removeItem('ministry-password-recovery');
-  $('#change-form').reset(); articles = []; resetEditor(); $('#admin-testimonies').replaceChildren(); $('#admin-books').replaceChildren(); $('#book-form').reset(); $('#books-workspace').hidden = true; $('#books-tab').setAttribute('aria-pressed', 'false'); $('#testimonies-workspace').hidden = true; $('#articles-workspace').hidden = false; $('#articles-tab').setAttribute('aria-pressed', 'true'); $('#testimonies-tab').setAttribute('aria-pressed', 'false'); $('#new-article').hidden = false; showPanel(login); $('#signout').hidden = true; message('Signed out.');
+  recoveryMode = false;
+  sessionStorage.removeItem('ministry-password-recovery');
+  $('#change-form').reset();
+  articles = [];
+  videos = [];
+  resetEditor();
+  ['testimonies', 'books', 'videos', 'messages'].forEach(name => {
+    const container = $(`#admin-${name}`);
+    if (container) container.replaceChildren();
+  });
+  const bookForm = $('#book-form');
+  if (bookForm) bookForm.reset();
+  selectTab('articles', true);
+  showPanel(login);
+  $('#signout').hidden = true;
+  message('Signed out.');
 });
-$('#new-article').addEventListener('click', () => openEditor());
+
+/* ---------- tabs ---------- */
+const TABS = ['articles', 'studies', 'videos', 'testimonies', 'books', 'messages'];
+function selectTab(which, force = false) {
+  if (!force && which !== 'articles' && which !== 'studies' && !canDiscard()) return;
+  TABS.forEach(name => {
+    const tab = $(`#${name}-tab`);
+    const panel = $(`#${name}-workspace`);
+    const active = which === name;
+    if (tab) tab.setAttribute('aria-pressed', String(active));
+    if (panel) panel.hidden = !active;
+  });
+  // Articles and Bible studies share the writing workspace.
+  const shared = $('#articles-workspace');
+  if (which === 'articles' || which === 'studies') {
+    if (shared) shared.hidden = false;
+    currentType = which === 'studies' ? 'study' : 'article';
+    if (newButton) newButton.hidden = false;
+    if (!currentId) {
+      const typeSelect = $('#content-type');
+      if (typeSelect) typeSelect.value = currentType;
+      renderList();
+    }
+  } else if (shared) {
+    shared.hidden = true;
+  }
+  message('');
+  if (which === 'testimonies') loadAdminTestimonies();
+  if (which === 'books') loadAdminBooks();
+  if (which === 'videos') { loadAdminVideos(); $('#video-form') && ($('#video-form').hidden = false); }
+  if (which === 'messages') loadAdminMessages();
+}
+TABS.forEach(name => {
+  const tab = $(`#${name}-tab`);
+  if (tab) tab.addEventListener('click', () => selectTab(name));
+});
+$('#refresh-testimonies').addEventListener('click', () => loadAdminTestimonies());
+$('#refresh-messages').addEventListener('click', () => loadAdminMessages());
+
+/* ---------- article editor events ---------- */
+newButton.addEventListener('click', () => openEditor());
 form.addEventListener('input', () => { dirty = true; });
 form.addEventListener('submit', event => event.preventDefault());
+$('#excerpt').addEventListener('input', updateExcerptCount);
+$('#content-type').addEventListener('change', event => {
+  currentType = event.target.value;
+  $('#editor-form-heading').textContent = `${currentId ? 'Edit' : 'Write'} ${currentType === 'study' ? 'Bible study' : 'article'}`;
+});
+$('#cover-file').addEventListener('change', event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  const ok = ['image/jpeg', 'image/png', 'image/webp'].includes(file.type) && file.size > 0 && file.size <= 5 * 1024 * 1024;
+  if (!ok) {
+    $('#cover-status').textContent = 'Choose a JPG, PNG or WebP image no larger than 5 MB.';
+    event.target.value = '';
+    return;
+  }
+  $('#cover-status').textContent = file.name;
+  const image = $('#cover-preview');
+  image.src = URL.createObjectURL(file);
+  image.hidden = false;
+  $('#cover-empty').hidden = true;
+  $('#cover-remove').hidden = false;
+  dirty = true;
+});
+$('#cover-remove').addEventListener('click', () => {
+  $('#cover-file').value = '';
+  currentCoverPath = '';
+  $('#cover-status').textContent = 'Cover will be removed when you save.';
+  renderCoverPreview('');
+  dirty = true;
+});
+
+async function uploadCover(file) {
+  const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+  const path = `${crypto.randomUUID()}.${extension}`;
+  const { error } = await supabase.storage.from('ministry-covers').upload(path, file, { contentType: file.type, upsert: false });
+  if (error) throw error;
+  return path;
+}
+
 async function save(published) {
   if (!form.reportValidity()) return;
   const existing = articles.find(article => article.id === currentId);
-  if (!published && existing?.published && !window.confirm('This will remove the article from the public website. Continue?')) return;
-  const values = { title: $('#article-title-input').value.trim(), category: $('#category').value, excerpt: $('#excerpt').value.trim(), body: $('#body').value.trim(), published };
-  if (!values.title || !values.body) { message('Please enter a title and article text.', true); return; }
-  const buttons = form.querySelectorAll('button'); buttons.forEach(button => { button.disabled = true; }); message('Saving…');
+  if (!published && existing?.published && !window.confirm('This will remove the item from the public website. Continue?')) return;
+  const values = {
+    title: $('#article-title-input').value.trim(),
+    category: $('#category').value,
+    excerpt: $('#excerpt').value.trim(),
+    body: $('#body').value.trim(),
+    published,
+    content_type: $('#content-type').value
+  };
+  const slug = $('#slug-input').value.trim();
+  if (slug) values.slug = slug;
+  if (!values.title || !values.body) {
+    message('Please enter a title and the text of your article or study.', true);
+    return;
+  }
+  if (values.excerpt.length > 500) {
+    message('The short description must be 500 characters or fewer.', true);
+    return;
+  }
+  const buttons = Array.from(form.querySelectorAll('button'));
+  buttons.forEach(button => { button.disabled = true; });
+  message('Saving…');
+  let uploadedPath = '';
   let saved = false;
   try {
-    const query = currentId ? supabase.from('ministry_articles').update(values).eq('id', currentId) : supabase.from('ministry_articles').insert(values);
+    const file = $('#cover-file').files[0];
+    let coverPath = currentCoverPath;
+    if (file) {
+      uploadedPath = await uploadCover(file);
+      coverPath = uploadedPath;
+    }
+    values.cover_path = coverPath || null;
+    const query = currentId
+      ? supabase.from('ministry_articles').update(values).eq('id', currentId)
+      : supabase.from('ministry_articles').insert(values);
     const { data, error } = await query.select().single();
     if (error) throw error;
-    dirty = false; currentId = data.id; saved = true;
+    dirty = false;
+    currentId = data.id;
+    saved = true;
+    const previousCover = existing?.cover_path;
+    if (uploadedPath && previousCover && previousCover !== uploadedPath) {
+      supabase.storage.from('ministry-covers').remove([previousCover]).catch(() => {});
+    }
+    $('#cover-file').value = '';
+    $('#cover-status').textContent = '';
     await loadArticles();
     openEditor(articles.find(article => article.id === data.id));
-    message(published ? 'Published. The article is now visible on the website.' : 'Draft saved privately.');
-  } catch { message(saved ? 'The article was saved, but the list could not refresh. Reload to see it.' : 'Could not save this article. Your text is still here; please try again.', true); }
-  finally { buttons.forEach(button => { button.disabled = false; }); }
+    dirty = false;
+    message(published
+      ? `Published. “${data.title}” is now live at the address shown below.`
+      : 'Draft saved privately.');
+  } catch (error) {
+    if (uploadedPath) supabase.storage.from('ministry-covers').remove([uploadedPath]).catch(() => {});
+    if (error?.code === '23505') message('That web address (slug) is already used by another item. Please choose a different one.', true);
+    else message(saved ? 'The item was saved, but the list could not refresh. Reload to see it.' : 'Could not save. Your text is still here; please try again.', true);
+  } finally {
+    buttons.forEach(button => { button.disabled = false; });
+  }
 }
 $('#save-draft').addEventListener('click', () => save(false));
 $('#publish').addEventListener('click', () => save(true));
 $('#delete-article').addEventListener('click', async () => {
-  if (!currentId || !window.confirm('Permanently delete this article? This cannot be undone.')) return;
+  if (!currentId || !window.confirm('Permanently delete this item? This cannot be undone.')) return;
+  const existing = articles.find(article => article.id === currentId);
   try {
     const { error } = await supabase.from('ministry_articles').delete().eq('id', currentId).select('id').single();
     if (error) throw error;
-    dirty = false; resetEditor(); await loadArticles(); message('Article deleted.');
-  } catch { message('Could not delete the article. Please try again.', true); }
+    if (existing?.cover_path) supabase.storage.from('ministry-covers').remove([existing.cover_path]).catch(() => {});
+    dirty = false;
+    resetEditor();
+    await loadArticles();
+    message('Deleted.');
+  } catch {
+    message('Could not delete the item. Please try again.', true);
+  }
 });
 $('#preview').addEventListener('click', () => {
-  $('#preview-title').textContent = $('#article-title-input').value.trim() || 'Untitled article';
-  $('#preview-category').textContent = $('#category').value;
-  const previewBody = $('#preview-body'); previewBody.replaceChildren();
-  $('#body').value.split(/\n\s*\n/).forEach(text => { const p = document.createElement('p'); p.textContent = text; previewBody.append(p); });
+  $('#preview-title').textContent = $('#article-title-input').value.trim() || 'Untitled';
+  $('#preview-meta').textContent = `${$('#category').value} · ${$('#content-type').value === 'study' ? 'Bible Study' : 'Article'}`;
+  const body = $('#preview-body');
+  body.replaceChildren();
+  $('#body').value.split(/\n\s*\n/).forEach(text => {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = text.trim();
+    body.append(paragraph);
+  });
   $('#preview-dialog').showModal();
 });
 $('#close-preview').addEventListener('click', () => $('#preview-dialog').close());
-$('#preview-dialog').addEventListener('click', event => { if (event.target === $('#preview-dialog')) $('#preview-dialog').close(); });
-window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
-
-const articlesTab = $('#articles-tab');
-const testimoniesTab = $('#testimonies-tab');
-const booksTab = $('#books-tab');
-function selectTab(which) {
-  if (which !== 'articles' && !canDiscard()) return;
-  for (const name of ['articles', 'testimonies', 'books']) {
-    $(`#${name}-tab`).setAttribute('aria-pressed', String(which === name));
-    $(`#${name}-workspace`).hidden = which !== name;
+$('#preview-dialog').addEventListener('click', event => {
+  if (event.target === $('#preview-dialog')) $('#preview-dialog').close();
+});
+window.addEventListener('beforeunload', event => {
+  if (dirty) {
+    event.preventDefault();
+    event.returnValue = '';
   }
-  $('#new-article').hidden = which !== 'articles';
-  message('');
-  if (which === 'testimonies') loadAdminTestimonies();
-  if (which === 'books') loadAdminBooks();
+});
+
+/* ---------- video teachings ---------- */
+const YOUTUBE_RE = /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/|v\/))([A-Za-z0-9_-]{11})/;
+function extractVideoId(value) {
+  const text = String(value || '').trim();
+  if (/^[A-Za-z0-9_-]{11}$/.test(text)) return text;
+  const match = YOUTUBE_RE.exec(text);
+  return match ? match[1] : '';
 }
-articlesTab.addEventListener('click', () => selectTab('articles'));
-testimoniesTab.addEventListener('click', () => selectTab('testimonies'));
-booksTab.addEventListener('click', () => selectTab('books'));
-$('#refresh-testimonies').addEventListener('click', () => loadAdminTestimonies());
+async function loadAdminVideos() {
+  const container = $('#admin-videos');
+  if (!container) return;
+  container.textContent = 'Loading videos…';
+  try {
+    const { data, error } = await supabase.from('ministry_videos').select('*').order('position', { ascending: true }).order('created_at', { ascending: false });
+    if (error) throw error;
+    videos = data || [];
+    container.replaceChildren();
+    if (!videos.length) {
+      container.textContent = 'No video teachings yet. Paste a YouTube link above to add the first one.';
+      return;
+    }
+    videos.forEach(video => {
+      const card = document.createElement('article');
+      card.className = 'moderation-card';
+      const top = document.createElement('div');
+      top.className = 'moderation-card-top';
+      const title = document.createElement('strong');
+      title.textContent = video.title;
+      const badge = document.createElement('span');
+      badge.className = video.published ? 'moderation-badge approved' : 'moderation-badge';
+      badge.textContent = video.published ? 'PUBLIC' : 'HIDDEN';
+      top.append(title, badge);
+      const meta = document.createElement('small');
+      meta.textContent = `youtube.com/watch?v=${video.youtube_id}`;
+      if (video.description) {
+        const text = document.createElement('p');
+        text.className = 'moderation-text';
+        text.textContent = video.description;
+        card.append(top, meta, text);
+      } else {
+        card.append(top, meta);
+      }
+      const actions = document.createElement('div');
+      actions.className = 'moderation-actions';
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = video.published ? 'secondary-button' : 'studio-button';
+      toggle.textContent = video.published ? 'Hide from website' : 'Show on website';
+      toggle.addEventListener('click', async () => {
+        toggle.disabled = true;
+        try {
+          const { error } = await supabase.from('ministry_videos').update({ published: !video.published }).eq('id', video.id).select('id').single();
+          if (error) throw error;
+          await loadAdminVideos();
+          message(video.published ? 'Video hidden from the website.' : 'Video is now visible on the website.');
+        } catch {
+          message('Could not update the video. Please try again.', true);
+          toggle.disabled = false;
+        }
+      });
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'delete-button';
+      remove.textContent = 'Delete';
+      remove.addEventListener('click', async () => {
+        if (!window.confirm('Remove this video teaching?')) return;
+        remove.disabled = true;
+        try {
+          const { error } = await supabase.from('ministry_videos').delete().eq('id', video.id).select('id').single();
+          if (error) throw error;
+          await loadAdminVideos();
+          message('Video removed.');
+        } catch {
+          message('Could not remove the video. Please try again.', true);
+          remove.disabled = false;
+        }
+      });
+      actions.append(toggle, remove);
+      card.append(actions);
+      container.append(card);
+    });
+  } catch {
+    container.textContent = 'Could not load videos. Please try again.';
+  }
+}
+const videoForm = $('#video-form');
+if (videoForm) {
+  videoForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const title = $('#video-title').value.trim();
+    const description = $('#video-description').value.trim();
+    const id = extractVideoId($('#video-url').value);
+    if (!title) { message('Enter a title for the video.', true); return; }
+    if (!id) { message('Paste a valid YouTube link (or an 11-character video ID).', true); return; }
+    if (description.length > 500) { message('Keep the description under 500 characters.', true); return; }
+    const button = event.currentTarget.querySelector('button');
+    button.disabled = true;
+    message('Adding video…');
+    try {
+      const { error } = await supabase.from('ministry_videos').insert({ title, description, youtube_id: id, published: true });
+      if (error) throw error;
+      videoForm.reset();
+      await loadAdminVideos();
+      message('Video added and published to the Video Teachings page.');
+    } catch {
+      message('Could not add the video. Please try again.', true);
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
+/* ---------- messages ---------- */
+async function loadAdminMessages() {
+  const container = $('#admin-messages');
+  if (!container) return;
+  container.textContent = 'Loading messages…';
+  try {
+    const { data, error } = await supabase.from('ministry_messages')
+      .select('id,name,email,subject,message,handled,created_at')
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    container.replaceChildren();
+    if (!data || !data.length) {
+      container.textContent = 'No messages yet. Messages sent through the contact form will appear here.';
+      return;
+    }
+    data.forEach(item => {
+      const card = document.createElement('article');
+      card.className = 'moderation-card';
+      const top = document.createElement('div');
+      top.className = 'moderation-card-top';
+      const name = document.createElement('strong');
+      name.textContent = item.subject ? `${item.subject}` : `Message from ${item.name}`;
+      const badge = document.createElement('span');
+      badge.className = item.handled ? 'moderation-badge approved' : 'moderation-badge';
+      badge.textContent = item.handled ? 'HANDLED' : 'NEW';
+      top.append(name, badge);
+      const meta = document.createElement('small');
+      meta.textContent = `${item.name} · ${item.email} · ${new Date(item.created_at).toLocaleString()}`;
+      const text = document.createElement('p');
+      text.className = 'moderation-text';
+      text.textContent = item.message;
+      const actions = document.createElement('div');
+      actions.className = 'moderation-actions';
+      const reply = document.createElement('a');
+      reply.className = 'secondary-button';
+      reply.style.display = 'inline-flex';
+      reply.style.alignItems = 'center';
+      reply.href = `mailto:${item.email}?subject=${encodeURIComponent(`Re: ${item.subject || 'Your message to the ministry'}`)}`;
+      reply.textContent = 'Reply by email';
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'secondary-button';
+      toggle.textContent = item.handled ? 'Mark as new' : 'Mark handled';
+      toggle.addEventListener('click', async () => {
+        toggle.disabled = true;
+        try {
+          const { error } = await supabase.from('ministry_messages').update({ handled: !item.handled }).eq('id', item.id).select('id').single();
+          if (error) throw error;
+          await loadAdminMessages();
+        } catch {
+          message('Could not update the message. Please try again.', true);
+          toggle.disabled = false;
+        }
+      });
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'delete-button';
+      remove.textContent = 'Delete';
+      remove.addEventListener('click', async () => {
+        if (!window.confirm('Permanently delete this message?')) return;
+        try {
+          const { error } = await supabase.from('ministry_messages').delete().eq('id', item.id).select('id').single();
+          if (error) throw error;
+          await loadAdminMessages();
+        } catch {
+          message('Could not delete the message. Please try again.', true);
+        }
+      });
+      actions.append(reply, toggle, remove);
+      card.append(top, meta, text, actions);
+      container.append(card);
+    });
+  } catch {
+    container.textContent = 'Could not load messages. Please try again (the message inbox may not be set up yet).';
+  }
+}
+
+/* ---------- testimonies ---------- */
 async function loadAdminTestimonies() {
   const container = $('#admin-testimonies');
   container.textContent = 'Loading testimonies…';
   try {
-    const { data, error } = await supabase.from('ministry_testimonies').select('id,display_name,testimony,approved,submitted_at,is_example').order('submitted_at', { ascending: false });
+    const { data, error } = await supabase.from('ministry_testimonies')
+      .select('id,display_name,testimony,approved,submitted_at,is_example')
+      .order('submitted_at', { ascending: false });
     if (error) throw error;
     container.replaceChildren();
     if (!data.length) { container.textContent = 'No testimonies have been submitted yet.'; return; }
     data.forEach(item => {
-      const card = document.createElement('article'); card.className = 'moderation-card';
-      const top = document.createElement('div'); top.className = 'moderation-card-top';
-      const author = document.createElement('strong'); author.textContent = item.display_name;
-      const badge = document.createElement('span'); badge.className = item.approved ? 'moderation-badge approved' : 'moderation-badge'; badge.textContent = item.approved ? 'APPROVED' : 'PENDING REVIEW';
+      const card = document.createElement('article');
+      card.className = 'moderation-card';
+      const top = document.createElement('div');
+      top.className = 'moderation-card-top';
+      const author = document.createElement('strong');
+      author.textContent = item.display_name;
+      const badge = document.createElement('span');
+      badge.className = item.approved ? 'moderation-badge approved' : 'moderation-badge';
+      badge.textContent = item.approved ? 'APPROVED' : 'PENDING REVIEW';
       top.append(author, badge);
-      if (item.is_example) { const label = document.createElement('p'); label.className = 'example-label'; label.textContent = 'Illustrative story'; card.append(label); }
-      const date = document.createElement('small'); date.textContent = item.submitted_at ? new Date(item.submitted_at).toLocaleDateString() : '';
-      const text = document.createElement('p'); text.className = 'moderation-text'; text.textContent = item.testimony;
-      const actions = document.createElement('div'); actions.className = 'moderation-actions';
-      const toggle = document.createElement('button'); toggle.type = 'button'; toggle.className = item.approved ? 'secondary-button' : 'studio-button'; toggle.textContent = item.approved ? 'Remove from website' : 'Approve & publish';
+      if (item.is_example) {
+        const label = document.createElement('p');
+        label.className = 'example-label';
+        label.textContent = 'Illustrative story';
+        card.append(label);
+      }
+      const date = document.createElement('small');
+      date.textContent = item.submitted_at ? new Date(item.submitted_at).toLocaleDateString() : '';
+      const text = document.createElement('p');
+      text.className = 'moderation-text';
+      text.textContent = item.testimony;
+      const actions = document.createElement('div');
+      actions.className = 'moderation-actions';
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = item.approved ? 'secondary-button' : 'studio-button';
+      toggle.textContent = item.approved ? 'Remove from website' : 'Approve & publish';
       toggle.addEventListener('click', async () => {
         if (!window.confirm(item.approved ? 'Remove this testimony from the public website?' : 'Approve this testimony and make it public?')) return;
         toggle.disabled = true;
         try {
           const { error } = await supabase.from('ministry_testimonies').update({ approved: !item.approved }).eq('id', item.id).select('id').single();
           if (error) throw error;
-          await loadAdminTestimonies(); message(item.approved ? 'Testimony removed from the website.' : 'Testimony approved and published.');
-        } catch { message('Could not update the testimony. Please try again.', true); toggle.disabled = false; }
+          await loadAdminTestimonies();
+          message(item.approved ? 'Testimony removed from the website.' : 'Testimony approved and published.');
+        } catch {
+          message('Could not update the testimony. Please try again.', true);
+          toggle.disabled = false;
+        }
       });
-      const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'delete-button'; remove.textContent = 'Delete';
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'delete-button';
+      remove.textContent = 'Delete';
       remove.addEventListener('click', async () => {
         if (!window.confirm('Permanently delete this testimony? This cannot be undone.')) return;
         remove.disabled = true;
         try {
           const { error } = await supabase.from('ministry_testimonies').delete().eq('id', item.id).select('id').single();
           if (error) throw error;
-          await loadAdminTestimonies(); message('Testimony deleted.');
-        } catch { message('Could not delete the testimony. Please try again.', true); remove.disabled = false; }
+          await loadAdminTestimonies();
+          message('Testimony deleted.');
+        } catch {
+          message('Could not delete the testimony. Please try again.', true);
+          remove.disabled = false;
+        }
       });
-      actions.append(toggle, remove); card.append(top, date, text, actions); container.append(card);
+      actions.append(toggle, remove);
+      card.append(top, date, text, actions);
+      container.append(card);
     });
-  } catch { container.textContent = 'Could not load testimonies. Please try again.'; }
+  } catch {
+    container.textContent = 'Could not load testimonies. Please try again.';
+  }
 }
 
+/* ---------- ebooks ---------- */
 async function loadAdminBooks() {
-  const container = $('#admin-books'); container.textContent = 'Loading ebooks…';
+  const container = $('#admin-books');
+  container.textContent = 'Loading ebooks…';
   try {
     const { data, error } = await supabase.from('ministry_free_books').select('*').order('created_at', { ascending: false });
     if (error) throw error;
     container.replaceChildren();
     if (!data.length) { container.textContent = 'No free ebooks uploaded yet.'; return; }
     data.forEach(book => {
-      const card = document.createElement('article'); card.className = 'moderation-card';
-      const title = document.createElement('strong'); title.textContent = book.title;
-      const description = document.createElement('p'); description.textContent = book.description;
-      const link = document.createElement('a'); link.href = supabase.storage.from('ministry-free-books').getPublicUrl(book.file_path, { download: true }).data.publicUrl; link.textContent = 'Download'; link.className = 'forgot-link';
-      const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'delete-button'; remove.textContent = 'Delete ebook';
+      const card = document.createElement('article');
+      card.className = 'moderation-card';
+      const title = document.createElement('strong');
+      title.textContent = book.title;
+      const description = document.createElement('p');
+      description.textContent = book.description;
+      const link = document.createElement('a');
+      link.href = supabase.storage.from('ministry-free-books').getPublicUrl(book.file_path, { download: true }).data.publicUrl;
+      link.textContent = 'Download';
+      link.className = 'forgot-link';
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'delete-button';
+      remove.textContent = 'Delete ebook';
       remove.addEventListener('click', async () => {
         if (!window.confirm('Permanently delete this ebook and remove its download?')) return;
         remove.disabled = true;
@@ -268,34 +781,62 @@ async function loadAdminBooks() {
           if (storageError) throw storageError;
           const { error } = await supabase.from('ministry_free_books').delete().eq('id', book.id).select('id').single();
           if (error) throw error;
-          await loadAdminBooks(); message('Ebook deleted.');
-        } catch { message('Could not finish deleting the ebook. Try again; the download may already have been removed.', true); remove.disabled = false; }
+          await loadAdminBooks();
+          message('Ebook deleted.');
+        } catch {
+          message('Could not finish deleting the ebook. Try again; the download may already have been removed.', true);
+          remove.disabled = false;
+        }
       });
-      const actions = document.createElement('div'); actions.className = 'moderation-actions'; actions.append(link, remove);
-      card.append(title, description, actions); container.append(card);
+      const actions = document.createElement('div');
+      actions.className = 'moderation-actions';
+      actions.append(link, remove);
+      card.append(title, description, actions);
+      container.append(card);
     });
-  } catch { container.textContent = 'Could not load ebooks. Please try again.'; }
+  } catch {
+    container.textContent = 'Could not load ebooks. Please try again.';
+  }
 }
 $('#book-form').addEventListener('submit', async event => {
   event.preventDefault();
-  const title = $('#book-title').value.trim(); const description = $('#book-description').value.trim(); const file = $('#book-file').files[0];
+  const title = $('#book-title').value.trim();
+  const description = $('#book-description').value.trim();
+  const file = $('#book-file').files[0];
   if (!title || !file) { message('Enter a title and choose an ebook.', true); return; }
   const ext = file.name.toLowerCase().endsWith('.pdf') ? 'pdf' : file.name.toLowerCase().endsWith('.epub') ? 'epub' : '';
-  if (!ext || file.size > 20 * 1024 * 1024 || file.size === 0) { message('Choose a non-empty PDF or EPUB no larger than 20 MB.', true); return; }
-  const button = event.currentTarget.querySelector('button'); button.disabled = true; message('Uploading ebook…');
+  if (!ext || file.size > 20 * 1024 * 1024 || file.size === 0) {
+    message('Choose a non-empty PDF or EPUB no larger than 20 MB.', true);
+    return;
+  }
+  const button = event.currentTarget.querySelector('button');
+  button.disabled = true;
+  message('Uploading ebook…');
   const path = `${crypto.randomUUID()}.${ext}`;
   let uploaded = false;
   try {
-    const { error: uploadError } = await supabase.storage.from('ministry-free-books').upload(path, file, { contentType: ext === 'pdf' ? 'application/pdf' : 'application/epub+zip', upsert: false });
+    const { error: uploadError } = await supabase.storage.from('ministry-free-books').upload(path, file, {
+      contentType: ext === 'pdf' ? 'application/pdf' : 'application/epub+zip',
+      upsert: false
+    });
     if (uploadError) throw uploadError;
     uploaded = true;
     const { error } = await supabase.from('ministry_free_books').insert({ title, description, file_path: path });
     if (error) throw error;
-    uploaded = false; event.currentTarget.reset(); await loadAdminBooks(); message('Ebook uploaded and available to download.');
+    uploaded = false;
+    event.currentTarget.reset();
+    await loadAdminBooks();
+    message('Ebook uploaded and available to download.');
   } catch {
     if (uploaded) {
       const { error } = await supabase.storage.from('ministry-free-books').remove([path]);
-      message(error ? 'The book could not be listed and its public file could not be removed. Contact the administrator.' : 'Could not publish the ebook; the uploaded file was removed. Please try again.', true);
-    } else message('Could not upload the ebook. Please try again.', true);
-  } finally { button.disabled = false; }
+      message(error
+        ? 'The book could not be listed and its public file could not be removed. Contact the administrator.'
+        : 'Could not publish the ebook; the uploaded file was removed. Please try again.', true);
+    } else {
+      message('Could not upload the ebook. Please try again.', true);
+    }
+  } finally {
+    button.disabled = false;
+  }
 });
