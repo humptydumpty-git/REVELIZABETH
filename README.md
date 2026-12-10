@@ -99,12 +99,28 @@ configured, messages are still captured and visible in the studio. The function'
 origins list covers the production aliases; add new deployment domains there before use.
 Password-reset emails still require the separate SMTP setup described above.
 
-## Giving
+## Giving — Paystack first (GHS)
 
-`public/site-config.js` holds the public giving links. Paste the Paystack page URL, the Cash App
-cashtag (`$Name`) and the PayPal.me URL; the Give page wires each button automatically and shows
-“Coming soon” (linking to the contact page) for anything still blank. The site never processes or
-stores payment details. See the owner guide for exact syntax.
+**Paystack is the primary method.** The Give page features a full-width dark-and-gold Paystack
+card collecting in **Ghana cedis (GHS)** — card, bank transfer and mobile money (MTN MoMo,
+Telecel Cash, AirtelTigo). Cash App and PayPal sit below it under “More ways to give”.
+
+`public/site-config.js` holds the public links:
+
+```js
+giving: {
+  paystackUrl: 'https://paystack.shop/pay/your-slug',  // or paystack.com/pay/your-slug
+  paystackCurrency: 'GHS',
+  cashAppTag: '',   // '$Name'
+  paypalUrl: ''     // 'https://paypal.me/yourname'
+}
+```
+
+Paste any of those once the account exists; the button flips from a graceful “coming soon”
+state to the live secure page, opens in a new tab, and the setup hint disappears. The URL is
+normalised, so pasting with or without `https://` and with a trailing slash all work. The site
+never processes or stores payment details — Paystack settles into the ministry's verified bank
+account. See `docs/OWNER-GUIDE.md` §8 for the click-by-click page setup.
 
 ## Free ebooks and mobile installation
 

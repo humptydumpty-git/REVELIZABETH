@@ -344,6 +344,23 @@ h1 em,h2 em,.display em{font-style:italic;font-weight:400;color:var(--gold-deep)
 /* ---------- giving ---------- */
 .giving-hero{background:linear-gradient(115deg,var(--black-deep),var(--black) 62%,#2a2a2a)}
 .give-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px}
+.give-grid--primary{grid-template-columns:minmax(0,760px);justify-content:center}
+.give-grid--secondary{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+/* Paystack is the ministry's primary method: dark feature card, gold accents. */
+.give-card--feature{background:var(--black-deep);border:1px solid var(--gold-deep);padding:40px 38px;color:#e6e0d2}
+.give-card--feature .give-icon{background:rgba(198,165,103,.14);border-color:var(--gold-deep);color:var(--gold-bright)}
+.give-card--feature .give-tag{color:var(--gold-bright)}
+.give-card--feature h3{color:#fff;font-size:34px}
+.give-card--feature p{color:#cfc7b8}
+.give-card--feature .give-handle{background:rgba(255,255,255,.06);border-color:var(--gold-deep);color:#e6e0d2}
+.give-card--feature .give-handle strong{color:#fff}
+.give-card--feature .button{background:var(--gold);color:var(--black-deep);width:auto;min-width:260px}
+.give-card--feature .button:hover{background:var(--gold-bright)}
+.give-hint{font-size:13px;line-height:1.7;color:#a9a29a;margin:16px 0 0;flex:none;border-top:1px solid rgba(198,165,103,.25);padding-top:14px}
+.give-hint a{color:var(--gold-bright);text-decoration:underline}
+.give-divider{display:flex;align-items:center;gap:16px;max-width:760px;margin:52px auto 26px;font-size:10.5px;letter-spacing:.16em;font-weight:700;text-transform:uppercase;color:var(--gold-deep)}
+.give-divider span{flex:1;height:1px;background:var(--line)}
+.give-divider span:first-child{margin-left:0}
 .give-card{background:#fff;border:1px solid var(--line);padding:32px 30px;display:flex;flex-direction:column;position:relative}
 .give-card .give-icon{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--tint-light);color:var(--black);font-size:24px;border:1px solid var(--lh);margin-bottom:20px;font-weight:700}
 .give-card h3{font-size:29px;line-height:1.12;margin:0 0 8px}
@@ -647,6 +664,10 @@ dialog::backdrop{background:rgba(15,3,38,.72)}
   .page-banner{padding:56px 0 62px}
   .page-banner:after{font-size:120px;right:-10px}
   .give-card{padding:26px 22px}
+  .give-card--feature{padding:30px 24px}
+  .give-card--feature h3{font-size:28px}
+  .give-card--feature .button{width:100%;min-width:0}
+  .give-grid--primary{grid-template-columns:minmax(0,1fr)}
   .scripture-card{grid-template-columns:1fr;padding:28px 24px}
   .feature-facts{grid-template-columns:1fr;gap:0}
   .feature-facts div{border-right:0;border-bottom:1px solid var(--line);padding:14px 0;margin:0}
