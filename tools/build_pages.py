@@ -284,7 +284,7 @@ home = head('Home', DESC, 'home', extra=home_extra) + header('home') + f'''
 <div>
 <p class="eyebrow light"><span></span> PARTNER WITH THE MINISTRY</p>
 <h2 style="color:#fff">Help carry <em style="color:var(--gold-bright)">the Word</em> further.</h2>
-<p style="color:#d8cfbd">Your giving sustains teaching, publishing and outreach. Every gift is received with gratitude and used prayerfully.</p>
+<p style="color:#d8cfbd">Your giving sustains teaching, publishing and outreach. Give securely in Ghana cedis through Paystack — card, bank transfer or mobile money — or partner with us by Cash App and PayPal. Every gift is received with gratitude and used prayerfully.</p>
 </div>
 <a class="button gold" href="giving.html">Give &amp; partner <span>↗</span></a>
 </div>
@@ -695,7 +695,7 @@ write('author.html', author)
 # --------------------------------------------------------------------------
 # GIVING
 # --------------------------------------------------------------------------
-giving = head('Give & Partner', 'Support Rev. Dr. Elizabeth Ofosu Ministries through Paystack, Cash App or PayPal. Every gift sustains teaching, publishing and outreach.',
+giving = head('Give & Partner', 'Give securely in Ghana cedis through Paystack (card, bank transfer, MTN MoMo or mobile money), or with Cash App and PayPal. Every gift sustains teaching, publishing and outreach.',
               'giving', extra='<script src="public/js/content.js" defer></script>\n') + header('giving') + f'''
 <main id="main">
 {page_banner('GIVE &amp; PARTNER', 'Sowing into <em>the Word.</em>', 'Every gift sustains biblical teaching, publishing and ministry outreach. Thank you for sowing generously and prayerfully.')}
@@ -706,22 +706,27 @@ giving = head('Give & Partner', 'Support Rev. Dr. Elizabeth Ofosu Ministries thr
 <h2>Choose how you would like <em>to give.</em></h2>
 <p>All giving is voluntary and received with gratitude. Details are never stored on this website.</p>
 </div>
-<div class="give-grid" id="give-grid">
-<article class="give-card" data-give="paystack">
+<div class="give-grid give-grid--primary" id="give-grid">
+<article class="give-card give-card--feature" data-give="paystack">
 <div class="give-icon" aria-hidden="true">P</div>
-<p class="give-tag">Secure card &amp; mobile money</p>
+<p class="give-tag">Ghana · GHS · Card, bank transfer &amp; mobile money</p>
 <h3>Paystack</h3>
-<p>Give securely by card, bank transfer or mobile money through Paystack, Africa’s trusted payment platform.</p>
+<p>Give securely in Ghana cedis (GHS) by card, bank transfer or mobile money — MTN MoMo, Telecel Cash, AirtelTigo and more. Paystack is Africa’s trusted payment platform, and your card details never touch this website.</p>
 <p class="give-handle" data-handle hidden></p>
 <a class="button" href="contact.html" data-link="paystack" data-label="Give with Paystack">Give with Paystack <span>↗</span></a>
+<p class="give-hint" id="paystack-hint">Paystack giving opens here as soon as the ministry’s secure link is published. Until then, <a href="contact.html">write to the ministry</a> and we will share the details directly.</p>
 </article>
+</div>
+
+<p class="give-divider"><span></span> MORE WAYS TO GIVE <span></span></p>
+<div class="give-grid give-grid--secondary" id="give-grid-secondary">
 <article class="give-card" data-give="cashapp">
 <div class="give-icon" aria-hidden="true">$</div>
 <p class="give-tag">United States · Cashtag</p>
 <h3>Cash App</h3>
 <p>Send a gift directly through Cash App using the ministry cashtag.</p>
 <p class="give-handle" data-handle hidden></p>
-<a class="button" href="contact.html" data-link="cashapp" data-label="Give with Cash App">Give with Cash App <span>↗</span></a>
+<a class="button ghost" href="contact.html" data-link="cashapp" data-label="Give with Cash App">Give with Cash App <span>↗</span></a>
 </article>
 <article class="give-card" data-give="paypal">
 <div class="give-icon" aria-hidden="true">◉</div>
@@ -729,10 +734,10 @@ giving = head('Give & Partner', 'Support Rev. Dr. Elizabeth Ofosu Ministries thr
 <h3>PayPal</h3>
 <p>Give internationally with PayPal — a simple and secure way to support the ministry from anywhere.</p>
 <p class="give-handle" data-handle hidden></p>
-<a class="button" href="contact.html" data-link="paypal" data-label="Give with PayPal">Give with PayPal <span>↗</span></a>
+<a class="button ghost" href="contact.html" data-link="paypal" data-label="Give with PayPal">Give with PayPal <span>↗</span></a>
 </article>
 </div>
-<p class="give-note" id="give-note">Giving links are being finalised. In the meantime, please <a href="contact.html" style="text-decoration:underline;color:var(--black)">contact the ministry</a> and we will share details directly. <strong>Never send card details by email or WhatsApp.</strong></p>
+<p class="give-note" id="give-note">Giving is voluntary and received with gratitude. <strong>Never send card details by email or WhatsApp</strong> — payments are handled entirely by Paystack, Cash App or PayPal.</p>
 
 <div class="scripture-card">
 <span class="mark" aria-hidden="true">“</span>

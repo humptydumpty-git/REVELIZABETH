@@ -14,8 +14,14 @@ window.MINISTRY_SITE = {
 
   // GIVING — paste your links between the quotes when they are ready.
   giving: {
-    // Paystack payment page, e.g. 'https://paystack.shop/pay/your-link'
+    // PAYSTACK (primary method, Ghana cedis / GHS).
+    // Paste the link Paystack gives you for your Payment Page. Both of these
+    // forms work:  'https://paystack.shop/pay/your-slug'
+    //              'https://paystack.com/pay/your-slug'
+    // Leave it empty and the Give page shows a graceful "details coming" state.
     paystackUrl: '',
+    // Optional: the currency shown in the Paystack card label (default GHS).
+    paystackCurrency: 'GHS',
     // Cash App cashtag, e.g. '$ElizabethOfosu'  (include the $)
     cashAppTag: '',
     // PayPal.me link or PayPal donate link, e.g. 'https://paypal.me/yourname'

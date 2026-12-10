@@ -93,20 +93,61 @@ If email notifications have been switched on, each message also arrives in the m
 
 ---
 
-## 8. Giving links (Paystack, Cash App, PayPal)
+## 8. Paystack — the primary giving method (GHS)
 
-Open `public/site-config.js` and paste your details between the quotes:
+Paystack is the main way people give on this site, in **Ghana cedis (GHS)**. The Give page
+already has a large Paystack card waiting for your link. It currently shows a friendly
+"details coming" message and points visitors to the contact form.
+
+### Create the Payment Page (about 5 minutes, once)
+
+1. Sign in at <https://dashboard.paystack.com> and make sure the dashboard is in **Live Mode**
+   (top-right toggle). Pages created in Test Mode cannot accept real money.
+2. In the left menu choose **Payment Pages**, then click **New Page → One-time Payment**.
+3. Fill in the details:
+   - **Name / Page title:** `Support Rev. Dr. Elizabeth Ofosu Ministries`
+   - **Description:** `Thank you for sowing into the teaching and publishing work of the ministry.`
+   - **Currency:** `GHS`
+   - **Amount:** leave **"Let my customers enter their own amount"** switched on — that is what
+     makes it a donation page. (Tick a fixed amount only if you ever want a set price.)
+   - **Custom link:** something memorable, e.g. `elizabethofosu` →
+     your page becomes `https://paystack.shop/pay/elizabethofosu`
+4. Save, then copy the link Paystack shows you at the top of the page.
+
+### Switch the site's button on
+
+Open `public/site-config.js` and paste that link between the quotes:
 
 ```js
 giving: {
-  paystackUrl: 'https://paystack.shop/pay/your-link',   // your Paystack page
-  cashAppTag: '$YourCashtag',                            // include the $
-  paypalUrl: 'https://paypal.me/yourname'                // your PayPal.me link
+  paystackUrl: 'https://paystack.shop/pay/elizabethofosu',   // your Paystack page
+  paystackCurrency: 'GHS',
+  cashAppTag: '',        // later, when you have a cashtag
+  paypalUrl: ''          // later, when you have a PayPal.me link
 },
 ```
 
-Save the file and the **Give** page switches each button from “Coming soon” to the real link.
-No other changes are needed.
+Commit/save the file and the site redeploys automatically. The button switches to
+**Give with Paystack** and opens your secure page in a new tab; the "coming soon" note
+disappears by itself. No other change is needed.
+
+**Good to know**
+
+- Paystack accepts **cards, bank transfer, USSD and mobile money** (MTN MoMo, Telecel Cash,
+  AirtelTigo) on live Ghanaian accounts.
+- Money settles into the **bank account you verified with Paystack** — not into this website.
+  This site never sees or stores card numbers.
+- You can watch gifts arrive under **Transactions** in the Paystack dashboard, and refund from
+  there if ever needed.
+- Adding `?amount=100` (or `?amount=100&email=donor@example.com`) to the end of your page link
+  pre-fills the form — handy when you send the link to someone directly by WhatsApp or email.
+
+### Later: Cash App and PayPal
+
+The two smaller cards under "More ways to give" work the same way — fill `cashAppTag`
+(`'$YourCashtag'`, include the `$`) and `paypalUrl` (`'https://paypal.me/yourname'`) whenever
+those accounts are ready. Each card is independent: you can switch on one and leave the others
+as "coming soon".
 
 **Safety:** never send card details by email or WhatsApp, and never publish your banking PIN.
 Paystack, Cash App and PayPal handle payments; this website never sees or stores card numbers.

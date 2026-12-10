@@ -535,18 +535,23 @@ const giveGrid = $('#give-grid');
 if (giveGrid) {
   const giving = site.giving || {};
   const sources = {
-    paystack: { url: giving.paystackUrl, pending: 'Paystack link coming soon' },
+    paystack: { url: String(giving.paystackUrl || '').trim(), pending: 'Paystack link coming soon' },
     cashapp: { url: giving.cashAppTag, pending: 'Cash App tag coming soon' },
     paypal: { url: giving.paypalUrl, pending: 'PayPal link coming soon' }
   };
   const makeHref = (key, value) => {
     if (!value) return '';
     if (key === 'cashapp') return /^https?:/i.test(value) ? value : `https://cash.app/${value.replace(/^\$/, '$')}`;
+    // Paystack links are pasted from the dashboard: tolerate a missing scheme or stray slashes.
+    if (key === 'paystack') {
+      const withScheme = /^https?:\/\//i.test(value) ? value : `https://${value.replace(/^\/+/, '')}`;
+      return withScheme.replace(/\/+$/, '');
+    }
     return /^https?:/i.test(value) ? value : `https://${value}`;
   };
   let anyLive = false;
   Object.entries(sources).forEach(([key, source]) => {
-    const card = giveGrid.querySelector(`[data-give="${key}"]`);
+    const card = document.querySelector(`.give-card[data-give="${key}"]`);
     if (!card) return;
     const button = card.querySelector('[data-link]');
     const handle = card.querySelector('[data-handle]');
@@ -569,7 +574,12 @@ if (giveGrid) {
     }
   });
   const note = $('#give-note');
-  if (note && anyLive) note.textContent = 'Thank you for giving. All gifts are received with gratitude and used prayerfully for the work of the ministry.';
+  if (note && anyLive) note.innerHTML = 'Thank you for giving. All gifts are received with gratitude and used prayerfully for the work of the ministry. <strong>Never send card details by email or WhatsApp</strong> — payments are handled entirely by Paystack, Cash App or PayPal.';
+
+  // The hint under the Paystack button only makes sense while the link is missing.
+  const hint = $('#paystack-hint');
+  const paystackCard = document.querySelector('.give-card[data-give="paystack"]');
+  if (hint && paystackCard && !paystackCard.classList.contains('is-pending')) hint.hidden = true;
 }
 
 /* ============================================================
