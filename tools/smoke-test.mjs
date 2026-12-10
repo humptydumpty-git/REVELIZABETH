@@ -137,6 +137,9 @@ function check(name, condition, detail = '') {
   const cards = document.querySelectorAll('#home-articles .article-card').length;
   check('home: three latest articles', cards === 2, `got ${cards} (only 2 published articles in fixtures)`);
   check('home: hero has 3 rotating photos', document.querySelectorAll('.hero-slide').length === 3);
+  const donate = document.querySelector('.hero-actions a[href="giving.html"]');
+  check('home: hero shows a donate / support button linking to giving',
+    !!donate && /donate|support/i.test(donate.textContent), donate ? donate.textContent.trim() : 'missing');
   check('home: no console errors', errors.length === 0, errors.join(' | '));
 }
 
@@ -252,6 +255,16 @@ function check(name, condition, detail = '') {
   check('studio: workspace stays hidden', document.querySelector('#workspace').hidden === true);
   check('studio: six management tabs', document.querySelectorAll('.studio-tabs button').length === 6);
   check('studio: cover upload + type fields exist', Boolean(document.querySelector('#cover-file')) && Boolean(document.querySelector('#content-type')));
+}
+
+// ------------------------------------------------------------------ founder bio
+{
+  const { document } = load('author.html', { fetchImpl: makeFetch() });
+  check('author: supplied biography present', document.body.textContent.includes('ten years of teaching and prophetic ministry experience'));
+  check('author: all nine qualifications listed', document.querySelectorAll('.credential-list li').length === 9,
+    String(document.querySelectorAll('.credential-list li').length));
+  check('author: doctorates named', ['Doctor of Theology (ThD)', 'PhD in Theology', 'PhD in Christian Counseling']
+    .every(q => document.body.textContent.includes(q)));
 }
 
 // ------------------------------------------------------------------ nav & a11y

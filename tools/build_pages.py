@@ -40,7 +40,7 @@ def head(title: str, description: str, page: str, canonical: str = '', extra: st
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#240a54">
+<meta name="theme-color" content="#000000">
 <meta name="description" content="{description}">
 <title>{title} | {SITE}</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -173,6 +173,7 @@ home = head('Home', DESC, 'home', extra=home_extra) + header('home') + f'''
 <p class="hero-text">Welcome to the ministry of Rev. Dr. Elizabeth Ofosu — a place for biblical teaching, theological study, prayer and spiritual growth in Christ.</p>
 <div class="hero-actions">
 <a class="button gold" href="articles.html">Explore the library <span>↗</span></a>
+<a class="button hero-donate" href="giving.html">Donate / Support the ministry <span>♥</span></a>
 <a class="hero-link" href="author.html">Meet Rev. Dr. Ofosu <span>→</span></a>
 </div>
 </div>
@@ -223,7 +224,7 @@ home = head('Home', DESC, 'home', extra=home_extra) + header('home') + f'''
 </div>
 </section>
 
-<section class="section-tight" style="background:var(--purple-mist);border-top:1px solid var(--lh);border-bottom:1px solid var(--lh)">
+<section class="section-tight" style="background:var(--tint-light);border-top:1px solid var(--lh);border-bottom:1px solid var(--lh)">
 <div class="wrap">
 <div class="section-top">
 <div><p class="eyebrow"><span></span> FROM THE LIBRARY</p><h2>Latest <em>writing.</em></h2></div>
@@ -278,12 +279,12 @@ home = head('Home', DESC, 'home', extra=home_extra) + header('home') + f'''
 </div>
 </section>
 
-<section class="section-tight" style="background:var(--purple-deep);color:#fff">
+<section class="section-tight" style="background:var(--black-deep);color:#fff">
 <div class="wrap home-testimony-inner">
 <div>
 <p class="eyebrow light"><span></span> PARTNER WITH THE MINISTRY</p>
 <h2 style="color:#fff">Help carry <em style="color:var(--gold-bright)">the Word</em> further.</h2>
-<p style="color:#cfc2ec">Your giving sustains teaching, publishing and outreach. Every gift is received with gratitude and used prayerfully.</p>
+<p style="color:#d8cfbd">Your giving sustains teaching, publishing and outreach. Every gift is received with gratitude and used prayerfully.</p>
 </div>
 <a class="button gold" href="giving.html">Give &amp; partner <span>↗</span></a>
 </div>
@@ -511,11 +512,11 @@ books = head('Books', 'Free ebooks and upcoming books from Rev. Dr. Elizabeth Of
 <div class="paid-books">
 <p class="eyebrow"><span></span> COMING SOON</p>
 <h2>Published <em>books.</em></h2>
-<p>New books are being prepared for release. Check back soon — or <a href="contact.html" style="text-decoration:underline;color:var(--purple)">join the mailing list</a> to be notified when they are available.</p>
+<p>New books are being prepared for release. Check back soon — or <a href="contact.html" style="text-decoration:underline;color:var(--black)">join the mailing list</a> to be notified when they are available.</p>
 </div>
 </div>
 </section>
-<section class="section-tight" style="background:var(--purple-mist);border-top:1px solid var(--lh)">
+<section class="section-tight" style="background:var(--tint-light);border-top:1px solid var(--lh)">
 <div class="wrap" style="display:flex;justify-content:space-between;align-items:center;gap:26px;flex-wrap:wrap">
 <div><p class="eyebrow" style="margin-bottom:8px"><span></span> RECOMMENDED NEXT</p><h2 style="font-size:32px;margin:0">Prefer to listen or study?</h2></div>
 <div class="button-row"><a class="button" href="videos.html">Video teachings <span>↗</span></a><a class="button ghost" href="studies.html">Bible studies <span>↗</span></a></div>
@@ -604,7 +605,7 @@ about = head('About the Ministry', 'The story, mission and beliefs of Rev. Dr. E
 <div class="button-row"><a class="button" href="contact.html">Contact the ministry <span>↗</span></a><a class="text-link" href="giving.html">PARTNER WITH US <span>→</span></a></div>
 </div>
 <div class="feature-media" style="margin-left:26px;margin-right:0">
-<div class="feature-frame"><img src="public/images/rev-ofosu-robe.jpg" alt="Rev. Dr. Elizabeth Ofosu in a purple and gold stole" width="900" height="1125" loading="lazy" style="object-position:center 12%"></div>
+<div class="feature-frame"><img src="public/images/rev-ofosu-robe.jpg" alt="Rev. Dr. Elizabeth Ofosu in ministry robes" width="900" height="1125" loading="lazy" style="object-position:center 12%"></div>
 <div class="feature-outline" aria-hidden="true"></div>
 </div>
 </div>
@@ -616,46 +617,51 @@ write('about.html', about)
 # --------------------------------------------------------------------------
 # ABOUT THE AUTHOR
 # --------------------------------------------------------------------------
-author = head('About the Author', 'Meet Rev. Dr. Elizabeth Ofosu — ordained minister, Bible teacher and author. Her academic qualifications, ministry background, biography and calling.',
+author = head('About the Author', 'Meet Rev. Dr. Elizabeth A. Ofosu, PhD — ordained Charismatic minister, theologian, Christian counsellor, author and Bible teacher with over ten years of ministry experience.',
               'author') + header('author') + f'''
 <main id="main">
-{page_banner('ABOUT THE AUTHOR', 'Meet <em>Rev. Dr. Elizabeth Ofosu.</em>', 'Founder of Rev. Dr. Elizabeth Ofosu Ministries — ordained minister, Bible teacher, theologian and author.')}
+{page_banner('ABOUT THE AUTHOR', 'Meet <em>Rev. Dr. Elizabeth A. Ofosu.</em>', 'Ordained Charismatic minister, theologian, Christian counsellor, author and Bible teacher — Founder of Rev. Dr. Elizabeth Ofosu Ministries.')}
 <section class="section" style="padding-top:60px">
 <div class="wrap author-hero">
 <div class="author-photo">
 <div class="outline" aria-hidden="true"></div>
 <div class="frame"><img src="public/images/author-portrait.jpg" alt="Portrait of Rev. Dr. Elizabeth Ofosu" width="640" height="800" fetchpriority="high"></div>
-<div class="author-card"><strong>Rev. Dr. Elizabeth Ofosu</strong><small>Founder &amp; Teacher of the Word</small></div>
+<div class="author-card"><strong>Rev. Dr. Elizabeth A. Ofosu, PhD</strong><small>Founder &amp; Teacher of the Word</small></div>
 </div>
 <div class="author-copy">
 <p class="eyebrow"><span></span> BIOGRAPHY</p>
 <h2>A calling to <em>teach the Word.</em></h2>
-<p class="lead">“The calling is simple, though it is never small: to open the Scriptures, to strengthen the Church, and to point every heart to Jesus Christ.”</p>
-<p>Rev. Dr. Elizabeth Ofosu is an ordained minister of the gospel, a Bible teacher and an author whose ministry is devoted to helping believers understand and love the Word of God. Her teaching joins careful scholarship with a pastor’s heart, making deep truths of Scripture accessible, practical and life-giving.</p>
-<p>She holds a doctoral qualification in theology and ministry, alongside a lifetime of pastoral service, teaching and discipleship. Her academic formation in biblical studies and theology continues to shape a ministry that is both reverent toward the text and attentive to the people who read it.</p>
-<p>Through Rev. Dr. Elizabeth Ofosu Ministries, she writes theological articles, leads structured Bible studies, and teaches through video — equipping believers to grow rooted in truth and fruitful in Christ. Her counsel and teaching have encouraged many people in times of decision, sorrow and renewal.</p>
-<div class="pull-quote">“Sound doctrine is never cold. Rightly understood, the truth of God warms the heart and changes the life.”</div>
-<p>Above all, Rev. Dr. Elizabeth Ofosu describes herself as a servant of Jesus Christ. Everything this ministry publishes — every article, study and teaching — flows from that identity and from a deep conviction that God’s Word is living and active.</p>
+<p class="lead">“Touching lives through Christ.”</p>
+<p>Rev. Dr. Elizabeth A. Ofosu, PhD, is an ordained Charismatic minister, theologian, Christian counsellor, author and Bible teacher with over ten years of teaching and prophetic ministry experience.</p>
+<p>She is passionate about biblical truth, sound theological education, spiritual development and the practical application of God’s Word. Her ministry is devoted to teaching Scripture, encouraging spiritual maturity, strengthening believers, and helping people understand the person and work of Jesus Christ.</p>
+<p>She communicates biblical principles with theological depth, clarity and practical relevance — so that the truths of Scripture are not only understood but lived. Through this ministry she writes, teaches and counsels, equipping believers to grow rooted in Christ and fruitful in His service.</p>
+<div class="pull-quote">“My vision is touching lives through Christ.”</div>
+<p>She is married and blessed with three children. Above all, Rev. Dr. Elizabeth A. Ofosu describes herself as a servant of Jesus Christ, and everything this ministry publishes flows from that identity and from a deep conviction that God’s Word is living and active.</p>
 <a class="button" href="articles.html">Read her writings <span>↗</span></a>
 <button class="text-link" type="button" id="copy-link" style="margin-left:18px">SHARE THIS PAGE <span>⧉</span></button>
 </div>
 </div>
 </section>
 
-<section class="section" style="background:var(--purple-mist);border-top:1px solid var(--lh);border-bottom:1px solid var(--lh)">
+<section class="section" style="background:var(--tint-light);border-top:1px solid var(--lh);border-bottom:1px solid var(--lh)">
 <div class="wrap">
 <div class="section-head">
 <p class="eyebrow"><span></span> ACADEMIC QUALIFICATIONS &amp; FORMATION</p>
 <h2>Prepared for the <em>work of ministry.</em></h2>
-<p>A ministry shaped by study, prayer and years of faithful service.</p>
+<p>A ministry shaped by study, prayer and years of faithful service — nine qualifications in theology, ministry, counselling and business.</p>
 </div>
 <ul class="credential-list">
-<li><strong>Doctoral studies in theology and ministry</strong>A doctorate of ministry in the field of theology and ministry, deepening her work in biblical exposition, pastoral theology and Christian leadership.</li>
-<li><strong>Ordained minister of the gospel</strong>Formally set apart for ministry, with a calling to preach, teach, shepherd and equip the saints for the work of service.</li>
-<li><strong>Bible teacher and author</strong>Teacher of the Scriptures across denominations and generations, author of theological articles, Bible studies and devotional writing.</li>
-<li><strong>Founder &amp; director</strong>Founder of Rev. Dr. Elizabeth Ofosu Ministries — a teaching ministry serving the Church through biblical content and pastoral encouragement.</li>
+<li><strong>Certificate in Ministry</strong>Foundational training in ministry practice, service and the call to pastoral work.</li>
+<li><strong>Certificate in Theology</strong>Formal study of the doctrines of the Christian faith and the interpretation of Scripture.</li>
+<li><strong>Diploma in Biblical Studies</strong>Concentrated study of the biblical text, its context, languages and theology.</li>
+<li><strong>Degree in Business Administration</strong>Bachelor’s degree in Business Administration (Accounting), grounding the ministry in sound stewardship and administration.</li>
+<li><strong>Master’s in Biblical Counseling</strong>Advanced training in counselling that is grounded in Scripture and applied to real pastoral need.</li>
+<li><strong>Master’s in Systematic Theology</strong>Advanced study of Christian doctrine, integrating exegesis, history and theology into a coherent whole.</li>
+<li><strong>Doctor of Theology (ThD)</strong>Doctoral research and writing in theology, strengthening a ministry of teaching, exposition and scholarship.</li>
+<li><strong>PhD in Theology</strong>Research doctorate in theology, deepening the ministry’s academic and theological foundation.</li>
+<li><strong>PhD in Christian Counseling</strong>Research doctorate in Christian counselling, joining theological reflection with compassionate pastoral care.</li>
 </ul>
-<p class="field-hint" style="margin-top:16px">Detailed academic history (institution names, years and honours) will be published here as it is confirmed by the ministry.</p>
+<p class="field-hint" style="margin-top:16px">Ten years and more of teaching and prophetic ministry experience in the body of Christ.</p>
 </div>
 </section>
 
@@ -674,11 +680,11 @@ author = head('About the Author', 'Meet Rev. Dr. Elizabeth Ofosu — ordained mi
 </div>
 </section>
 
-<section class="section" style="background:var(--purple-deep);color:#fff">
+<section class="section" style="background:var(--black-deep);color:#fff">
 <div class="wrap" style="max-width:860px;text-align:center">
-<p class="eyebrow light" style="justify-content:center"><span></span> HER CALLING</p>
-<h2 style="color:#fff;font-size:clamp(32px,4vw,48px);line-height:1.1;margin:0 0 18px">“Feed my sheep.”</h2>
-<p style="color:#d6c9f0;font-size:17px;line-height:1.85;margin:0 auto;max-width:700px">Rev. Dr. Elizabeth Ofosu understands her calling through the words of Christ to Peter: to feed the sheep of God with His Word. That calling is the reason this ministry exists — to make the Scriptures clear, to strengthen faith, and to welcome the seeker home.</p>
+<p class="eyebrow light" style="justify-content:center"><span></span> HER VISION</p>
+<h2 style="color:#fff;font-size:clamp(32px,4vw,48px);line-height:1.1;margin:0 0 18px">“Touching lives through Christ.”</h2>
+<p style="color:#d8cfbd;font-size:17px;line-height:1.85;margin:0 auto;max-width:700px">Her ministry is devoted to teaching Scripture, encouraging spiritual maturity, strengthening believers, and helping people understand the person and work of Jesus Christ. That calling is the reason this ministry exists — to make the Scriptures clear, to strengthen faith, and to welcome the seeker home.</p>
 <div class="button-row" style="justify-content:center;margin-top:30px"><a class="button gold" href="contact.html">Connect with the ministry <span>↗</span></a><a class="button light" href="about.html">About the ministry <span>↗</span></a></div>
 </div>
 </section>
@@ -726,7 +732,7 @@ giving = head('Give & Partner', 'Support Rev. Dr. Elizabeth Ofosu Ministries thr
 <a class="button" href="contact.html" data-link="paypal" data-label="Give with PayPal">Give with PayPal <span>↗</span></a>
 </article>
 </div>
-<p class="give-note" id="give-note">Giving links are being finalised. In the meantime, please <a href="contact.html" style="text-decoration:underline;color:var(--purple)">contact the ministry</a> and we will share details directly. <strong>Never send card details by email or WhatsApp.</strong></p>
+<p class="give-note" id="give-note">Giving links are being finalised. In the meantime, please <a href="contact.html" style="text-decoration:underline;color:var(--black)">contact the ministry</a> and we will share details directly. <strong>Never send card details by email or WhatsApp.</strong></p>
 
 <div class="scripture-card">
 <span class="mark" aria-hidden="true">“</span>
@@ -755,7 +761,7 @@ contact = head('Contact', 'Contact Rev. Dr. Elizabeth Ofosu Ministries by email,
                'contact', extra='<script src="public/js/content.js" defer></script>\n') + header('contact') + f'''
 <main id="main">
 {page_banner('WE’D LOVE TO HEAR FROM YOU', 'Let’s stay <em>connected.</em>', 'Have a question, a prayer request, or a message for the ministry? We would love to hear from you.')}
-<section class="section" style="padding-top:60px;background:var(--purple-mist)">
+<section class="section" style="padding-top:60px;background:var(--tint-light)">
 <div class="wrap contact-grid">
 <div class="contact-copy">
 <p class="eyebrow"><span></span> REACH OUT</p>

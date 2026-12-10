@@ -1,7 +1,10 @@
 # Rev. Dr. Elizabeth Ofosu Ministries
 
 A responsive multi-page ministry website with a full publishing studio for the owner.
-**Theme:** royal purple & gold. **Public pages:** Home, Articles, Bible Studies, Video Teachings,
+**Founder:** Rev. Dr. Elizabeth A. Ofosu, PhD — ordained Charismatic minister, theologian,
+Christian counsellor, author and Bible teacher (see `author.html` for the full biography and
+nine academic qualifications).
+**Theme:** black & gold. **Public pages:** Home, Articles, Bible Studies, Video Teachings,
 Testimonies, Books, Give, About the Ministry, About the Author, Contact.
 
 The owner signs in at `/admin` to write articles and Bible studies (with cover images and their
