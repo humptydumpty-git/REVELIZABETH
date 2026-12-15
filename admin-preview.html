@@ -85,6 +85,7 @@
 <div class="studio-tabs" role="group" aria-label="Manage ministry content">
 <button type="button" id="articles-tab" aria-pressed="true" aria-controls="articles-workspace">Articles<span id="tab-count-articles"></span></button>
 <button type="button" id="studies-tab" aria-pressed="false" aria-controls="articles-workspace">Bible Studies<span id="tab-count-studies"></span></button>
+<button type="button" id="teachings-tab" aria-pressed="false" aria-controls="articles-workspace">Teachings<span id="tab-count-teachings"></span></button>
 <button type="button" id="videos-tab" aria-pressed="false" aria-controls="videos-workspace">Video Teachings</button>
 <button type="button" id="testimonies-tab" aria-pressed="false" aria-controls="testimonies-workspace">Testimonies</button>
 <button type="button" id="books-tab" aria-pressed="false" aria-controls="books-workspace">Books</button>
@@ -127,6 +128,7 @@
 <select id="content-type" name="content_type">
 <option value="article">Article</option>
 <option value="study">Bible Study</option>
+<option value="teaching">Christian Teaching</option>
 </select>
 </div>
 <div>
@@ -144,6 +146,10 @@
 <p class="char-count" id="excerpt-count">0 / 500</p>
 <label for="body">Full text</label>
 <textarea id="body" name="body" required placeholder="Write the full article or study here.&#10;&#10;Leave a blank line between paragraphs.&#10;&#10;Start a line with “## ” for a subheading, “> ” for a pull quote, or “- ” for a list."></textarea>
+<div id="format-box" class="format-box" hidden>
+<h3>Structured format sections <span class="small">(filled automatically from your headings)</span></h3>
+<div id="format-fields"></div>
+</div>
 <div class="article-extras">
 <h3>Cover image</h3>
 <p>Optional. A JPG, PNG or WebP up to 5 MB. Wide (landscape) images look best.</p>

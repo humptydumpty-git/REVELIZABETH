@@ -233,6 +233,17 @@ initLibrary({
   emptyTitle: 'Bible studies are being prepared.',
   emptyText: 'Structured studies will appear here as they are published. In the meantime, explore the article library or get in touch with the ministry.'
 });
+initLibrary({
+  listId: 'teaching-list',
+  statusId: 'teaching-status',
+  filtersId: 'teaching-filters',
+  searchId: 'teaching-search',
+  countId: 'teaching-count',
+  lockType: 'teaching',
+  label: 'READ FULL TEACHING',
+  emptyTitle: 'Teachings are taking root.',
+  emptyText: 'Biblical teachings and Christian studies will be shared here as they become available. We look forward to growing with you.'
+});
 
 /* ============================================================
    Homepage: latest articles

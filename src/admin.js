@@ -59,7 +59,7 @@ function openEditor(article = null) {
   $('#content-type').value = article?.content_type || currentType;
   currentType = article?.content_type || currentType;
   $('#editor-status').textContent = article ? (article.published ? 'PUBLISHED' : 'DRAFT') : 'NEW';
-  $('#editor-form-heading').textContent = `${article ? 'Edit' : 'Write'} ${currentType === 'study' ? 'Bible study' : 'article'}`;
+  $('#editor-form-heading').textContent = `${article ? 'Edit' : 'Write'} ${currentType === 'study' ? 'Bible study' : currentType === 'teaching' ? 'Christian teaching' : 'article'}`;
   $('#delete-article').hidden = !article;
   $('#view-article').hidden = !(article && article.published);
   if (article && article.published) $('#view-article').href = `article.html?slug=${encodeURIComponent(article.slug)}`;
@@ -69,6 +69,8 @@ function openEditor(article = null) {
   renderCoverPreview(currentCoverPath);
   message('');
   renderList();
+  renderFormatFields(currentType);
+  populateFormatFields(currentType, $('#body').value);
   $('#article-title-input').focus();
 }
 function updateExcerptCount() {
@@ -104,9 +106,12 @@ function renderList() {
   const badgeStudy = $('#tab-count-studies');
   if (badgeArticle) badgeArticle.textContent = total ? ` ${total}` : '';
   if (badgeStudy) badgeStudy.textContent = studies ? ` ${studies}` : '';
+  const teachings = types.has('teaching') ? articles.filter(article => article.content_type === 'teaching').length : 0;
+  const badgeTeachings = $('#tab-count-teachings');
+  if (badgeTeachings) badgeTeachings.textContent = teachings ? ` ${teachings}` : '';
   $('#article-count').textContent = String(filtered.length);
   $('#library-empty').hidden = filtered.length > 0;
-  if (libraryTitle) libraryTitle.textContent = currentType === 'study' ? 'Your Bible studies' : 'Your articles';
+  if (libraryTitle) libraryTitle.textContent = currentType === 'study' ? 'Your Bible studies' : currentType === 'teaching' ? 'Your teachings' : 'Your articles';
   if (newButton) newButton.textContent = currentType === 'study' ? '＋ New Bible study' : '＋ New article';
   filtered.forEach(article => {
     const button = document.createElement('button');
@@ -300,7 +305,7 @@ $('#signout').addEventListener('click', async () => {
 });
 
 /* ---------- tabs ---------- */
-const TABS = ['articles', 'studies', 'videos', 'testimonies', 'books', 'messages'];
+const TABS = ['articles', 'studies', 'teachings', 'videos', 'testimonies', 'books', 'messages'];
 function selectTab(which, force = false) {
   if (!force && which !== 'articles' && which !== 'studies' && !canDiscard()) return;
   TABS.forEach(name => {
@@ -312,9 +317,9 @@ function selectTab(which, force = false) {
   });
   // Articles and Bible studies share the writing workspace.
   const shared = $('#articles-workspace');
-  if (which === 'articles' || which === 'studies') {
+  if (which === 'articles' || which === 'studies' || which === 'teachings') {
     if (shared) shared.hidden = false;
-    currentType = which === 'studies' ? 'study' : 'article';
+    currentType = which === 'studies' ? 'study' : which === 'teachings' ? 'teaching' : 'article';
     if (newButton) newButton.hidden = false;
     if (!currentId) {
       const typeSelect = $('#content-type');
@@ -344,7 +349,9 @@ form.addEventListener('submit', event => event.preventDefault());
 $('#excerpt').addEventListener('input', updateExcerptCount);
 $('#content-type').addEventListener('change', event => {
   currentType = event.target.value;
-  $('#editor-form-heading').textContent = `${currentId ? 'Edit' : 'Write'} ${currentType === 'study' ? 'Bible study' : 'article'}`;
+  $('#editor-form-heading').textContent = `${currentId ? 'Edit' : 'Write'} ${currentType === 'study' ? 'Bible study' : currentType === 'teaching' ? 'Christian teaching' : 'article'}`;
+  if ($('#format-box')) renderFormatFields(currentType);
+  populateFormatFields(currentType, $('#body').value);
 });
 $('#cover-file').addEventListener('change', event => {
   const file = event.target.files[0];
@@ -380,6 +387,17 @@ async function uploadCover(file) {
 }
 
 async function save(published) {
+  // Sync structured sections into body before saving
+  const type = $('#content-type').value;
+  if (FORMATS[type]) {
+    const sections = FORMATS[type];
+    let parts = [];
+    sections.forEach((label, idx) => {
+      const val = document.getElementById('fmt-' + type + '-' + idx)?.value.trim() || '';
+      if (val) parts.push('## ' + label.replace(/\n.*/, '').trim() + '\n\n' + val);
+    });
+    if (parts.length) $('#body').value = parts.join('\n\n');
+  }
   if (!form.reportValidity()) return;
   const existing = articles.find(article => article.id === currentId);
   if (!published && existing?.published && !window.confirm('This will remove the item from the public website. Continue?')) return;
@@ -461,7 +479,7 @@ $('#delete-article').addEventListener('click', async () => {
 });
 $('#preview').addEventListener('click', () => {
   $('#preview-title').textContent = $('#article-title-input').value.trim() || 'Untitled';
-  $('#preview-meta').textContent = `${$('#category').value} · ${$('#content-type').value === 'study' ? 'Bible Study' : 'Article'}`;
+  $('#preview-meta').textContent = `${$('#category').value} · ${$('#content-type').value === 'study' ? 'Bible Study' : $('#content-type').value === 'teaching' ? 'Christian Teaching' : 'Article'}`;
   const body = $('#preview-body');
   body.replaceChildren();
   $('#body').value.split(/\n\s*\n/).forEach(text => {
@@ -840,3 +858,101 @@ $('#book-form').addEventListener('submit', async event => {
     button.disabled = false;
   }
 });
+const FORMATS = {
+  article: [
+    'Article Title','Author’s Name','Abstract','Keywords',
+    'Introduction','Biblical and Historical Background',
+    'Main Theological Discussion (Thematic Sections and Subheadings)',
+    'Biblical and Scriptural Analysis','Theological Reflections',
+    'Practical and Spiritual Applications','Conclusion',
+    'Reflection and Study Questions','References and Bibliography',
+    'Ministry Closing Statement'
+  ],
+  study: [
+    'Bible Study Cover Page','Introduction','Study Objectives',
+    'Key Biblical Texts','Historical and Biblical Background',
+    'Main Body of the Study','Important Biblical and Theological Terms',
+    'Cross-References','Theological Lessons and Principles',
+    'Practical Applications','Discussion Questions',
+    'Practical Exercises and Assignments','Conclusion',
+    'Prayer Points','Memory Scripture','References and Bibliography'
+  ],
+  teaching: [
+    'Teaching Cover Page','Introduction','Teaching Objectives',
+    'Key Biblical Texts','Biblical and Historical Background',
+    'Definition of Key Concepts','Main Body of the Teaching',
+    'Biblical Explanations and Interpretations',
+    'Supporting Scriptures and Cross-References',
+    'Theological Principles and Doctrines','Practical Lessons',
+    'Application to Christian Living','Questions for Reflection and Discussion',
+    'Conclusion','Prayer Points','Key Scripture for Memorization',
+    'References and Bibliography'
+  ]
+};
+
+function renderFormatFields(type) {
+  const box = $('#format-box');
+  const container = $('#format-fields');
+  if (!box || !container) return;
+  const sections = FORMATS[type] || FORMATS.article;
+  container.replaceChildren();
+  sections.forEach((label, idx) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'format-row';
+    const lbl = document.createElement('label');
+    lbl.textContent = (idx + 1) + '. ' + label.replace(/\n.*/, '');
+    lbl.htmlFor = 'fmt-' + type + '-' + idx;
+    const ta = document.createElement('textarea');
+    ta.id = 'fmt-' + type + '-' + idx;
+    ta.className = 'format-field';
+    ta.rows = 2;
+    ta.placeholder = 'Write the section content here…';
+    ta.addEventListener('input', () => {
+      // Update body textarea with headings + content
+      const body = $('#body');
+      if (!body) return;
+      let parts = [];
+      sections.forEach((sec, i) => {
+        const val = document.getElementById('fmt-' + type + '-' + i)?.value.trim() || '';
+        if (val) parts.push('## ' + sec.replace(/\n.*/, '') + '\n\n' + val);
+      });
+      body.value = parts.join('\n\n');
+      dirty = true;
+    });
+    wrap.append(lbl, ta);
+    container.append(wrap);
+  });
+  box.hidden = false;
+}
+
+function populateFormatFields(type, bodyText) {
+  const sections = FORMATS[type] || FORMATS.article;
+  if (!bodyText) return;
+  const parts = bodyText.split(/\n## /);
+  sections.forEach((label, idx) => {
+    const cleanLabel = label.replace(/\n.*/, '').trim();
+    const ta = document.getElementById('fmt-' + type + '-' + idx);
+    if (!ta) return;
+    let val = '';
+    for (const part of parts) {
+      const firstLine = part.split('\n')[0].trim();
+      if (firstLine === cleanLabel || firstLine.replace(/^## /, '').trim() === cleanLabel) {
+        const rest = part.split('\n').slice(1).join('\n').trim();
+        val = rest;
+        break;
+      }
+    }
+    // Fallback: match by first phrase
+    if (!val) {
+      for (const part of parts) {
+        if (part.includes(cleanLabel) || cleanLabel.includes(part.split('\n')[0].trim())) {
+          const rest = part.split('\n').slice(1).join('\n').trim();
+          val = rest;
+          break;
+        }
+      }
+    }
+    ta.value = val;
+  });
+}
+

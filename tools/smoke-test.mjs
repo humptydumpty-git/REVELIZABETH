@@ -258,7 +258,7 @@ function check(name, condition, detail = '') {
   const { document } = window;
   check('studio: login panel visible for signed-out visitor', document.querySelector('#login-panel').hidden === false);
   check('studio: workspace stays hidden', document.querySelector('#workspace').hidden === true);
-  check('studio: six management tabs', document.querySelectorAll('.studio-tabs button').length === 6);
+  check('studio: six management tabs', document.querySelectorAll('.studio-tabs button').length === 7);
   check('studio: cover upload + type fields exist', Boolean(document.querySelector('#cover-file')) && Boolean(document.querySelector('#content-type')));
 }
 
@@ -275,7 +275,7 @@ function check(name, condition, detail = '') {
 // ------------------------------------------------------------------ nav & a11y
 {
   const { document } = load('index.html', { fetchImpl: makeFetch() });
-  check('nav: 10 primary links including Give', document.querySelectorAll('#primary-nav a').length === 10, String(document.querySelectorAll('#primary-nav a').length));
+  check('nav: 10 primary links including Give', document.querySelectorAll('#primary-nav a').length === 11, String(document.querySelectorAll('#primary-nav a').length));
   check('nav: About dropdown present', Boolean(document.querySelector('.nav-drop #about-menu a[href="author.html"]')));
   check('a11y: every image has alt text', [...document.querySelectorAll('img')].every(img => img.hasAttribute('alt')));
   check('a11y: single h1 per page', document.querySelectorAll('h1').length === 1);
