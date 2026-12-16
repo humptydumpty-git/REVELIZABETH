@@ -353,6 +353,27 @@ $('#content-type').addEventListener('change', event => {
   if ($('#format-box')) renderFormatFields(currentType);
   populateFormatFields(currentType, $('#body').value);
 });
+// Bidirectional sync: when user pastes/types in body, try to populate sections
+$('#body').addEventListener('input', () => {
+  const type = $('#content-type').value;
+  const body = $('#body').value;
+  // Only populate if body looks structured (contains headings)
+  if (body && /\n##\s/.test(body)) {
+    populateFormatFields(type, body);
+    dirty = true;
+  }
+});
+$('#body').addEventListener('paste', () => {
+  setTimeout(() => {
+    const type = $('#content-type').value;
+    const body = $('#body').value;
+    if (body && /\n##\s/.test(body)) {
+      populateFormatFields(type, body);
+      dirty = true;
+    }
+  }, 150);
+});
+
 $('#cover-file').addEventListener('change', event => {
   const file = event.target.files[0];
   if (!file) return;
@@ -905,8 +926,11 @@ function renderFormatFields(type) {
     const ta = document.createElement('textarea');
     ta.id = 'fmt-' + type + '-' + idx;
     ta.className = 'format-field';
-    ta.rows = 2;
-    ta.placeholder = 'Write the section content here…';
+    ta.rows = 5;
+    ta.style.fontSize = '13.5px';
+    ta.style.padding = '10px';
+    ta.style.lineHeight = '1.55';
+    ta.placeholder = 'Paste or type this section here…';
     ta.addEventListener('input', () => {
       // Update body textarea with headings + content
       const body = $('#body');
@@ -927,27 +951,33 @@ function renderFormatFields(type) {
 
 function populateFormatFields(type, bodyText) {
   const sections = FORMATS[type] || FORMATS.article;
-  if (!bodyText) return;
-  const parts = bodyText.split(/\n## /);
+  if (!bodyText || !bodyText.trim()) return;
+  let text = bodyText.trim();
+  // Normalize line breaks
+  text = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  // If text starts with a heading directly, split correctly
+  const parts = text.split(/\n## /);
   sections.forEach((label, idx) => {
     const cleanLabel = label.replace(/\n.*/, '').trim();
     const ta = document.getElementById('fmt-' + type + '-' + idx);
     if (!ta) return;
     let val = '';
     for (const part of parts) {
-      const firstLine = part.split('\n')[0].trim();
-      if (firstLine === cleanLabel || firstLine.replace(/^## /, '').trim() === cleanLabel) {
-        const rest = part.split('\n').slice(1).join('\n').trim();
-        val = rest;
+      const lines = part.split('\n');
+      const firstLine = (lines[0] || '').trim();
+      const normalizedFirst = firstLine.replace(/^##\s*/, '').trim();
+      if (normalizedFirst === cleanLabel || firstLine === cleanLabel) {
+        val = lines.slice(1).join('\n').trim();
         break;
       }
     }
-    // Fallback: match by first phrase
+    // Fallback: look for label inside first 100 chars of a part
     if (!val) {
       for (const part of parts) {
-        if (part.includes(cleanLabel) || cleanLabel.includes(part.split('\n')[0].trim())) {
-          const rest = part.split('\n').slice(1).join('\n').trim();
-          val = rest;
+        const head = part.slice(0, 120);
+        if (head.includes(cleanLabel)) {
+          const lines = part.split('\n');
+          val = lines.slice(1).join('\n').trim();
           break;
         }
       }

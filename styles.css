@@ -706,5 +706,5 @@ dialog::backdrop{background:rgba(15,3,38,.72)}
 .format-box h3 { font-family: var(--serif); font-size: 16px; color: var(--black-deep); margin: 0 0 12px; }
 .format-row { margin-bottom: 12px; }
 .format-row label { display: block; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold); margin-bottom: 4px; font-weight: 700; }
-.format-field { width: 100%; min-height: 60px; padding: 10px; border: 1px solid #ccc7b8; border-radius: 6px; font-family: var(--sans); font-size: 13.5px; resize: vertical; }
+.format-field { width: 100%; min-height: 100px; padding: 10px; border: 1px solid #ccc7b8; border-radius: 6px; font-family: var(--sans); font-size: 13.5px; resize: vertical; }
 .format-field:focus { outline: 2px solid var(--gold); border-color: var(--gold); }
