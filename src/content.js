@@ -22,10 +22,12 @@ function mapRow(row) {
     slug: row.slug,
     category: row.category,
     excerpt: row.excerpt || '',
+    subtitle: row.subtitle || '',
+    dateWritten: row.date_written || '',
     body: row.body || '',
     coverPath: row.cover_path || '',
     type: row.content_type || 'article',
-    date: formatDate(row.published_at)
+    date: formatDate(row.date_written || row.published_at)
   };
 }
 
@@ -40,7 +42,7 @@ function fallbackArticles() {
 
 async function fetchPublished(type, { withBody = false } = {}) {
   if (configured) {
-    const columns = `id,title,slug,category,excerpt,cover_path,content_type,published_at${withBody ? ',body' : ''}`;
+    const columns = `id,title,subtitle,date_written,slug,category,excerpt,cover_path,content_type,published_at${withBody ? ',body' : ''}`;
     const query = supabase.from('ministry_articles')
       .select(columns)
       .eq('published', true)
@@ -105,9 +107,10 @@ function articleCard(item, { label = 'READ FULL ARTICLE' } = {}) {
 
   let description = item.excerpt;
   if (!description) {
-    const plain = item.body.replace(/\s+/g, ' ').trim();
+    const plain = item.body.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
     description = plain.length > 170 ? `${plain.slice(0, 170).trim()}…` : plain;
   }
+  if (description.length > 180) description = `${description.slice(0, 177).trim()}…`;
   body.append(create('p', 'article-excerpt', description));
 
   const link = create('a', 'text-link', `${label}  ↗`);
@@ -278,6 +281,38 @@ if (homeList) {
    ============================================================ */
 function renderProse(container, body) {
   container.replaceChildren();
+  if (/<(?:p|strong|em|u|ul|ol|blockquote|h2|h3|a)(?:\s|>)/i.test(body)) {
+    const parsed = new DOMParser().parseFromString(`<div>${body}</div>`, 'text/html').body.firstElementChild;
+    const allowed = new Set(['P','STRONG','EM','U','UL','OL','LI','BLOCKQUOTE','H2','H3','BR','A']);
+    const copy = (source,target) => [...source.childNodes].forEach(node => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        const raw = node.textContent.trim();
+        if (!raw) return;
+        raw.split(/\n\s*\n/).map(part=>part.trim()).filter(Boolean).forEach(part=>{
+          const heading = /^##\s+(.+)$/.exec(part);
+          if (heading) { target.append(create('h2', '', heading[1].trim())); return; }
+          const lines = part.split('\n').map(line=>line.trim()).filter(Boolean);
+          if (lines.length && lines.every(line=>/^[-*•]\s+/.test(line))) {
+            const list=document.createElement('ul'); lines.forEach(line=>list.append(create('li','',line.replace(/^[-*•]\s+/,'')))); target.append(list); return;
+          }
+          if (lines.length && lines.every(line=>/^\d+[.)]\s+/.test(line))) {
+            const list=document.createElement('ol'); lines.forEach(line=>list.append(create('li','',line.replace(/^\d+[.)]\s+/,'')))); target.append(list); return;
+          }
+          if (/^>\s+/.test(part)) { target.append(create('blockquote','',part.replace(/^>\s+/gm,''))); return; }
+          target.append(create('p','',part.replace(/\n/g,' ')));
+        });
+      }
+      else if (node.nodeType === Node.ELEMENT_NODE) {
+        const tag = node.tagName;
+        if (['SCRIPT','STYLE','IFRAME','OBJECT','SVG','MATH'].includes(tag)) return;
+        if (!allowed.has(tag)) { copy(node,target); return; }
+        const el=document.createElement(tag.toLowerCase());
+        if(tag==='A') { const href=node.getAttribute('href')||''; if(!/^https?:\/\//i.test(href)) { copy(node,target); return; } el.href=href; el.rel='noopener noreferrer'; }
+        copy(node,el); target.append(el);
+      }
+    });
+    copy(parsed,container); return;
+  }
   body.split(/\n\s*\n/).forEach(block => {
     const text = block.trim();
     if (!text) return;
@@ -333,6 +368,7 @@ if (readerHeader) {
       metaRow.append(create('span', '', item.category || 'Article'));
       if (item.date) metaRow.append(create('span', 'dot', ''), create('span', '', item.date));
       meta.append(metaRow, create('h1', '', item.title));
+      if (item.subtitle) meta.append(create('p', 'reader-subtitle', item.subtitle));
       if (item.excerpt) meta.append(create('p', 'reader-deck', item.excerpt));
       const crumb = $('#breadcrumb-title');
       if (crumb) crumb.textContent = item.title;
@@ -349,6 +385,8 @@ if (readerHeader) {
         $('#reader-main').classList.remove('no-cover');
       }
       renderProse(body, item.body);
+      const motto = create('p', 'piece-motto', 'Touching lives through Christ');
+      body.append(motto);
       $('#article-end').hidden = false;
       $('#reader-cta').hidden = false;
       const endAuthor = $('#article-end .author-line small');
@@ -366,7 +404,8 @@ if (readerHeader) {
         const heroLink = $('#reader-cta a.button');
         if (heroLink) { heroLink.href = 'studies.html'; heroLink.innerHTML = 'All Bible studies <span>↗</span>'; }
       }
-    } catch {
+    } catch (error) {
+      console.error('Reader failed:', error);
       setReaderMessage('Article not found', 'This article may have moved or is not currently published. Browse the library for the latest teaching.');
       body.replaceChildren();
       const status = $('.library-status');
