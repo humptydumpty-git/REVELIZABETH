@@ -16,7 +16,7 @@ No technical knowledge is required for day-to-day publishing.
 
 ---
 
-## 2. The six tabs in your studio
+## 2. The seven tabs in your studio
 
 | Tab | What you can do |
 | --- | --- |
@@ -29,22 +29,19 @@ No technical knowledge is required for day-to-day publishing.
 
 ---
 
-## 3. Publishing an article or Bible study
+## 3. Writing and publishing
 
-1. Choose **Articles** (or **Bible Studies**), then **＋ New article**.
-2. **Title** — the headline readers see.
-3. **Type** — Article or Bible Study (this decides which page it appears on).
-4. **Category** — Theological, Biblical Teaching, Christian Living, or Prayer & Devotion.
-5. **Short description** — one or two sentences for the library card. Optional but recommended.
-6. **Full text** — the whole piece. There is no word limit.
-   - Leave a **blank line** between paragraphs.
-   - Start a line with `## ` for a sub-heading.
-   - Start a line with `> ` for a quotation.
-   - Start lines with `- ` for a bullet list (or `1. ` for a numbered list).
-7. **Cover image** — optional; a wide photo works best. Maximum 5 MB, JPG/PNG/WebP.
-8. **Web address** — optional. Leave blank and a clean address is created automatically.
-9. Choose **Save as draft** (private) or **Publish** (live immediately).
-10. After publishing, **View on site ↗** opens the finished page.
+1. Choose **Articles**, **Bible Studies**, or **Teachings**, then select **＋ New**.
+2. Enter the **Topic** and optional **Subtitle**. Choose the category and content type.
+3. Fill in the clearly labelled writing boxes. Articles have Abstract, Introduction, Body, Conclusions, Keywords, and References, plus a Date written field. Bible Studies and Teachings have Introduction, Body, and Conclusion.
+4. Use the small buttons above a box to make selected text **bold**, *italic*, underlined, or a bulleted/numbered list. You can also paste text from Word; the site applies its own consistent font and size after publication.
+5. For an Article, the Abstract also appears as the short library summary. Keep it within the on-screen character limit.
+6. The motto “Touching lives through Christ” is shown on the finished published piece.
+7. **Preview** to see the published reading style before publishing.
+8. **Cover image** and **Web address** are optional. A wide image works best; maximum 5 MB (JPG/PNG/WebP). Leave the address blank for an automatic one.
+9. Choose **Save as draft** (private) or **Publish** (live immediately). After publishing, **View on site ↗** opens the finished page.
+
+Older articles and drafts remain stored. If an older piece uses headings that do not match the new writing boxes, those original sections are retained as “Earlier content (preserved)” when the item is next saved.
 
 **To edit a published article:** open it from the list on the left, make your changes, and choose
 **Update & keep published**. Nothing goes live until you press that button.

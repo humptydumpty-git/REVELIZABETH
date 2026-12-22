@@ -85,6 +85,7 @@
 <div class="studio-tabs" role="group" aria-label="Manage ministry content">
 <button type="button" id="articles-tab" aria-pressed="true" aria-controls="articles-workspace">Articles<span id="tab-count-articles"></span></button>
 <button type="button" id="studies-tab" aria-pressed="false" aria-controls="articles-workspace">Bible Studies<span id="tab-count-studies"></span></button>
+<button type="button" id="teachings-tab" aria-pressed="false" aria-controls="articles-workspace">Teachings<span id="tab-count-teachings"></span></button>
 <button type="button" id="videos-tab" aria-pressed="false" aria-controls="videos-workspace">Video Teachings</button>
 <button type="button" id="testimonies-tab" aria-pressed="false" aria-controls="testimonies-workspace">Testimonies</button>
 <button type="button" id="books-tab" aria-pressed="false" aria-controls="books-workspace">Books</button>
@@ -119,14 +120,19 @@
 <button type="button" id="delete-article" class="delete-button" hidden>Delete</button>
 </div>
 </div>
-<label for="article-title-input">Title</label>
-<input id="article-title-input" name="title" type="text" maxlength="200" required placeholder="A title that draws the reader in">
+<label for="article-title-input">Topic</label>
+<input id="article-title-input" name="title" type="text" maxlength="200" required placeholder="What is this piece about?">
+<label for="subtitle-input">Subtitle <span style="font-weight:400;color:#8a8a8a">— optional</span></label>
+<input id="subtitle-input" name="subtitle" type="text" maxlength="250" placeholder="A short line beneath the topic">
+<label for="date-written">Date written <span style="font-weight:400;color:#8a8a8a">— optional</span></label>
+<input id="date-written" name="date_written" type="date">
 <div class="form-split">
 <div>
 <label for="content-type">Type</label>
 <select id="content-type" name="content_type">
 <option value="article">Article</option>
 <option value="study">Bible Study</option>
+<option value="teaching">Christian Teaching</option>
 </select>
 </div>
 <div>
@@ -139,11 +145,16 @@
 </select>
 </div>
 </div>
-<label for="excerpt">Short description <span style="font-weight:400;color:#8a8a8a">— shown on library cards (optional)</span></label>
-<textarea id="excerpt" name="excerpt" rows="3" maxlength="500" placeholder="One or two sentences that summarise this piece."></textarea>
+<label for="excerpt">Short description / abstract <span style="font-weight:400;color:#8a8a8a">— shown on library cards</span></label>
+<textarea id="excerpt" name="excerpt" rows="3" maxlength="10000" placeholder="A brief summary for readers."></textarea>
 <p class="char-count" id="excerpt-count">0 / 500</p>
-<label for="body">Full text</label>
-<textarea id="body" name="body" required placeholder="Write the full article or study here.&#10;&#10;Leave a blank line between paragraphs.&#10;&#10;Start a line with “## ” for a subheading, “> ” for a pull quote, or “- ” for a list."></textarea>
+<div id="format-box" class="format-box">
+<p class="piece-motto" id="editor-motto">Touching lives through Christ</p>
+<h3>Write your sections</h3>
+<p class="format-help">Use the simple tools to format your writing, or paste from Word. Your published work uses a consistent, readable style.</p>
+<div id="format-fields"></div>
+</div>
+<textarea id="body" name="body" hidden aria-hidden="true"></textarea>
 <div class="article-extras">
 <h3>Cover image</h3>
 <p>Optional. A JPG, PNG or WebP up to 5 MB. Wide (landscape) images look best.</p>
