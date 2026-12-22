@@ -13,6 +13,9 @@ No technical knowledge is required for day-to-day publishing.
 
 > Your account is private. Visitors can never reach the studio: it is protected by a secure
 > login and the database itself refuses changes from anyone who is not a registered editor.
+> For your safety, your password is asked for **every time** you open the studio — even on
+> the same device and after a refresh. The studio signs out automatically when the tab is
+> closed or after **5 minutes without activity**, so always sign out when you finish.
 
 ---
 
@@ -32,11 +35,13 @@ No technical knowledge is required for day-to-day publishing.
 ## 3. Writing and publishing
 
 1. Choose **Articles**, **Bible Studies**, or **Teachings**, then select **＋ New**.
-2. Enter the **Topic** and optional **Subtitle**. Choose the category and content type.
-3. Fill in the clearly labelled writing boxes. Articles have Abstract, Introduction, Body, Conclusions, Keywords, and References, plus a Date written field. Bible Studies and Teachings have Introduction, Body, and Conclusion.
+2. Enter the **Topic**, **Subtitle**, and **Date written**, and choose the category and content type. The writing boxes follow the format for that type, in order:
+   - **Article:** Topic → Subtitle → Date → Abstract → Introduction → Main body → Conclusions → Keywords → References → Motto
+   - **Bible Study:** Topic → Subtitle → Date → Introduction → Body → Conclusion → Motto
+   - **Teaching:** Topic → Subtitle → Date → Introduction → Body → Conclusion → Motto
+3. Fill in the numbered writing boxes in that order. The first box (Abstract for an Article, Introduction for a Study/Teaching) also becomes the short summary shown on library cards.
 4. Use the small buttons above a box to make selected text **bold**, *italic*, underlined, or a bulleted/numbered list. You can also paste text from Word; the site applies its own consistent font and size after publication.
-5. For an Article, the Abstract also appears as the short library summary. Keep it within the on-screen character limit.
-6. The motto “Touching lives through Christ” is shown on the finished published piece.
+5. The motto “Touching lives through Christ” is shown on the finished published piece.
 7. **Preview** to see the published reading style before publishing.
 8. **Cover image** and **Web address** are optional. A wide image works best; maximum 5 MB (JPG/PNG/WebP). Leave the address blank for an automatic one.
 9. Choose **Save as draft** (private) or **Publish** (live immediately). After publishing, **View on site ↗** opens the finished page.
