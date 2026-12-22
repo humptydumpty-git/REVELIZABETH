@@ -13,6 +13,7 @@ let videos = [];
 let currentId = null;
 let currentType = 'article';
 let currentCoverPath = '';
+let legacyContent = '';
 let dirty = false;
 
 function message(text, error = false) {
@@ -52,14 +53,18 @@ function openEditor(article = null) {
   form.hidden = false;
   currentCoverPath = article?.cover_path || '';
   $('#article-title-input').value = article?.title || '';
+  $('#subtitle-input').value = article?.subtitle || '';
+  $('#date-written').value = article?.date_written || '';
+  $('#editor-motto').textContent = 'Touching lives through Christ';
   $('#category').value = article?.category || 'Theological Articles';
   $('#excerpt').value = article?.excerpt || '';
   $('#body').value = article?.body || '';
+  legacyContent = '';
   $('#slug-input').value = article?.slug || '';
   $('#content-type').value = article?.content_type || currentType;
   currentType = article?.content_type || currentType;
   $('#editor-status').textContent = article ? (article.published ? 'PUBLISHED' : 'DRAFT') : 'NEW';
-  $('#editor-form-heading').textContent = `${article ? 'Edit' : 'Write'} ${currentType === 'study' ? 'Bible study' : 'article'}`;
+  $('#editor-form-heading').textContent = `${article ? 'Edit' : 'Write'} ${currentType === 'study' ? 'Bible study' : currentType === 'teaching' ? 'Christian teaching' : 'article'}`;
   $('#delete-article').hidden = !article;
   $('#view-article').hidden = !(article && article.published);
   if (article && article.published) $('#view-article').href = `article.html?slug=${encodeURIComponent(article.slug)}`;
@@ -69,11 +74,13 @@ function openEditor(article = null) {
   renderCoverPreview(currentCoverPath);
   message('');
   renderList();
+  renderFormatFields(currentType);
+  populateFormatFields(currentType, $('#body').value);
   $('#article-title-input').focus();
 }
 function updateExcerptCount() {
   const count = $('#excerpt-count');
-  if (count) count.textContent = `${$('#excerpt').value.length} / 500`;
+  if (count) count.textContent = `${$('#excerpt').value.length} / 10,000`;
 }
 function renderCoverPreview(path) {
   const image = $('#cover-preview');
@@ -104,10 +111,13 @@ function renderList() {
   const badgeStudy = $('#tab-count-studies');
   if (badgeArticle) badgeArticle.textContent = total ? ` ${total}` : '';
   if (badgeStudy) badgeStudy.textContent = studies ? ` ${studies}` : '';
+  const teachings = types.has('teaching') ? articles.filter(article => article.content_type === 'teaching').length : 0;
+  const badgeTeachings = $('#tab-count-teachings');
+  if (badgeTeachings) badgeTeachings.textContent = teachings ? ` ${teachings}` : '';
   $('#article-count').textContent = String(filtered.length);
   $('#library-empty').hidden = filtered.length > 0;
-  if (libraryTitle) libraryTitle.textContent = currentType === 'study' ? 'Your Bible studies' : 'Your articles';
-  if (newButton) newButton.textContent = currentType === 'study' ? '＋ New Bible study' : '＋ New article';
+  if (libraryTitle) libraryTitle.textContent = currentType === 'study' ? 'Your Bible studies' : currentType === 'teaching' ? 'Your teachings' : 'Your articles';
+  if (newButton) newButton.textContent = currentType === 'study' ? '＋ New Bible study' : currentType === 'teaching' ? '＋ New teaching' : '＋ New article';
   filtered.forEach(article => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -123,7 +133,7 @@ function renderList() {
 }
 async function loadArticles() {
   const { data, error } = await supabase.from('ministry_articles')
-    .select('id,title,category,excerpt,body,published,slug,cover_path,content_type,updated_at')
+    .select('id,title,subtitle,date_written,category,excerpt,body,published,slug,cover_path,content_type,updated_at')
     .order('updated_at', { ascending: false });
   if (error) throw error;
   articles = data || [];
@@ -300,7 +310,7 @@ $('#signout').addEventListener('click', async () => {
 });
 
 /* ---------- tabs ---------- */
-const TABS = ['articles', 'studies', 'videos', 'testimonies', 'books', 'messages'];
+const TABS = ['articles', 'studies', 'teachings', 'videos', 'testimonies', 'books', 'messages'];
 function selectTab(which, force = false) {
   if (!force && which !== 'articles' && which !== 'studies' && !canDiscard()) return;
   TABS.forEach(name => {
@@ -312,9 +322,9 @@ function selectTab(which, force = false) {
   });
   // Articles and Bible studies share the writing workspace.
   const shared = $('#articles-workspace');
-  if (which === 'articles' || which === 'studies') {
+  if (which === 'articles' || which === 'studies' || which === 'teachings') {
     if (shared) shared.hidden = false;
-    currentType = which === 'studies' ? 'study' : 'article';
+    currentType = which === 'studies' ? 'study' : which === 'teachings' ? 'teaching' : 'article';
     if (newButton) newButton.hidden = false;
     if (!currentId) {
       const typeSelect = $('#content-type');
@@ -344,7 +354,9 @@ form.addEventListener('submit', event => event.preventDefault());
 $('#excerpt').addEventListener('input', updateExcerptCount);
 $('#content-type').addEventListener('change', event => {
   currentType = event.target.value;
-  $('#editor-form-heading').textContent = `${currentId ? 'Edit' : 'Write'} ${currentType === 'study' ? 'Bible study' : 'article'}`;
+  $('#editor-form-heading').textContent = `${currentId ? 'Edit' : 'Write'} ${currentType === 'study' ? 'Bible study' : currentType === 'teaching' ? 'Christian teaching' : 'article'}`;
+  if ($('#format-box')) renderFormatFields(currentType);
+  populateFormatFields(currentType, $('#body').value);
 });
 $('#cover-file').addEventListener('change', event => {
   const file = event.target.files[0];
@@ -380,13 +392,21 @@ async function uploadCover(file) {
 }
 
 async function save(published) {
+  // Sync structured sections into body before saving
+  const type = $('#content-type').value;
+  const labels = FORMATS[type] || FORMATS.article;
+  const sectionParts = labels.map((label, idx) => { const field = $(`#fmt-${type}-${idx}`); const value = field && editorHTML(field); return value ? `## ${label}\n\n${value}` : ''; }).filter(Boolean);
+  if (legacyContent) sectionParts.push(`## Earlier content (preserved)\n\n${legacyContent}`);
+  $('#body').value = sectionParts.join('\n\n');
   if (!form.reportValidity()) return;
   const existing = articles.find(article => article.id === currentId);
   if (!published && existing?.published && !window.confirm('This will remove the item from the public website. Continue?')) return;
   const values = {
     title: $('#article-title-input').value.trim(),
+    subtitle: $('#subtitle-input').value.trim(),
+    date_written: $('#date-written').value || null,
     category: $('#category').value,
-    excerpt: $('#excerpt').value.trim(),
+    excerpt: $('#excerpt').value.trim() || plainEditor($(`#fmt-${type}-0`)).slice(0, 10000),
     body: $('#body').value.trim(),
     published,
     content_type: $('#content-type').value
@@ -394,11 +414,11 @@ async function save(published) {
   const slug = $('#slug-input').value.trim();
   if (slug) values.slug = slug;
   if (!values.title || !values.body) {
-    message('Please enter a title and the text of your article or study.', true);
+    message('Please enter a topic and at least one writing section.', true);
     return;
   }
-  if (values.excerpt.length > 500) {
-    message('The short description must be 500 characters or fewer.', true);
+  if (values.excerpt.length > 10000) {
+    message('The abstract must be 10,000 characters or fewer.', true);
     return;
   }
   const buttons = Array.from(form.querySelectorAll('button'));
@@ -459,16 +479,23 @@ $('#delete-article').addEventListener('click', async () => {
     message('Could not delete the item. Please try again.', true);
   }
 });
+function renderPreviewSections(container,type) {
+  container.replaceChildren();
+  (FORMATS[type]||FORMATS.article).forEach((label,i)=>{
+    const editor=$(`#fmt-${type}-${i}`); if(!editor || !plainEditor(editor)) return;
+    const heading=document.createElement('h3'); heading.textContent=label;
+    const section=document.createElement('div'); section.className='article-body-prose';
+    section.innerHTML=editorHTML(editor);
+    container.append(heading,section);
+  });
+  const motto=document.createElement('p'); motto.className='piece-motto'; motto.textContent='Touching lives through Christ'; container.append(motto);
+}
 $('#preview').addEventListener('click', () => {
   $('#preview-title').textContent = $('#article-title-input').value.trim() || 'Untitled';
-  $('#preview-meta').textContent = `${$('#category').value} · ${$('#content-type').value === 'study' ? 'Bible Study' : 'Article'}`;
+  $('#preview-meta').textContent = `${$('#category').value} · ${$('#content-type').value === 'study' ? 'Bible Study' : $('#content-type').value === 'teaching' ? 'Christian Teaching' : 'Article'}`;
   const body = $('#preview-body');
-  body.replaceChildren();
-  $('#body').value.split(/\n\s*\n/).forEach(text => {
-    const paragraph = document.createElement('p');
-    paragraph.textContent = text.trim();
-    body.append(paragraph);
-  });
+  renderPreviewSections(body, $('#content-type').value);
+  $('#preview-meta').textContent += ' · Touching lives through Christ';
   $('#preview-dialog').showModal();
 });
 $('#close-preview').addEventListener('click', () => $('#preview-dialog').close());
@@ -840,3 +867,74 @@ $('#book-form').addEventListener('submit', async event => {
     button.disabled = false;
   }
 });
+const FORMATS = {
+  article: ['Abstract','Introduction','Body','Conclusions','Keywords','References'],
+  study: ['Introduction','Body','Conclusion'],
+  teaching: ['Introduction','Body','Conclusion']
+};
+
+function editorHTML(editor) {
+  const clean = node => {
+    if (node.nodeType === Node.TEXT_NODE) return node.textContent.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    if (node.nodeType !== Node.ELEMENT_NODE) return '';
+    const tag = node.tagName.toLowerCase();
+    const content = [...node.childNodes].map(clean).join('');
+    if (tag === 'br') return '<br>';
+    if (tag === 'div') return content ? `<p>${content}</p>` : '';
+    if (['strong','b','em','i','u','p','h2','h3','blockquote','ul','ol','li'].includes(tag)) {
+      const safeTag = ({b:'strong',i:'em'})[tag] || tag;
+      return `<${safeTag}>${content}</${safeTag}>`;
+    }
+    if (tag === 'a') {
+      const href = node.getAttribute('href') || '';
+      return /^https?:\/\//i.test(href) ? `<a href="${href.replace(/&/g,'&amp;').replace(/"/g,'&quot;')}">${content}</a>` : content;
+    }
+    return content;
+  };
+  return [...editor.childNodes].map(clean).join('').trim();
+}
+function plainEditor(editor) { return editor.textContent.trim(); }
+function renderFormatFields(type) {
+  const container = $('#format-fields');
+  if (!container) return;
+  const sections = FORMATS[type] || FORMATS.article;
+  container.replaceChildren();
+  sections.forEach((label, idx) => {
+    const wrap = document.createElement('div'); wrap.className = 'format-row';
+    const lbl = document.createElement('label'); lbl.textContent = label; lbl.htmlFor = `fmt-${type}-${idx}`;
+    const toolbar = document.createElement('div'); toolbar.className = 'writing-toolbar'; toolbar.setAttribute('role','toolbar'); toolbar.setAttribute('aria-label', `${label} formatting`);
+    [['bold','B','Bold'],['italic','I','Italic'],['underline','U','Underline'],['insertUnorderedList','• List','Bulleted list'],['insertOrderedList','1. List','Numbered list']].forEach(([cmd,text,title])=>{
+      const b=document.createElement('button'); b.type='button'; b.className='format-tool'; b.title=title; b.setAttribute('aria-label',title); b.textContent=text;
+      if(cmd==='bold') b.style.fontWeight='700'; if(cmd==='italic') b.style.fontStyle='italic'; if(cmd==='underline') b.style.textDecoration='underline';
+      b.addEventListener('mousedown',e=>e.preventDefault());
+      b.addEventListener('click',()=>{ const editor=wrap.querySelector('[contenteditable]'); editor.focus(); document.execCommand(cmd,false,null); dirty=true; });
+      toolbar.append(b);
+    });
+    const editor=document.createElement('div'); editor.id=`fmt-${type}-${idx}`; editor.className='rich-field'; editor.contentEditable='true'; editor.setAttribute('role','textbox'); editor.setAttribute('aria-multiline','true'); editor.setAttribute('aria-labelledby',lbl.id=`fmt-label-${type}-${idx}`); editor.dataset.placeholder=`Write your ${label.toLowerCase()} here. Paste from Word if you wish…`;
+    editor.addEventListener('input',()=>{ syncBody(type); dirty=true; });
+    editor.addEventListener('paste',()=>setTimeout(()=>{ syncBody(type); },0));
+    wrap.append(lbl,toolbar,editor); container.append(wrap);
+  });
+}
+function syncBody(type) {
+  const labels=FORMATS[type]||FORMATS.article;
+  const parts=labels.map((label,i)=>{const el=$(`#fmt-${type}-${i}`); const html=el&&editorHTML(el); return html ? `## ${label}\n\n${html}`:'';}).filter(Boolean);
+  if (legacyContent) parts.push(`## Earlier content (preserved)\n\n${legacyContent}`);
+  $('#body').value=parts.join('\n\n');
+}
+function populateFormatFields(type, bodyText) {
+  const sections=FORMATS[type]||FORMATS.article;
+  if(!bodyText) return;
+  const blocks=bodyText.split(/(?=^##\s)/m);
+  const known = new Set(sections.map(label=>label.toLowerCase()));
+  sections.forEach((label,i)=>{
+    const editor=$(`#fmt-${type}-${i}`); if(!editor) return;
+    const block=blocks.find(b=>b.match(/^##\s+([^\n]+)/)?.[1].trim().toLowerCase()===label.toLowerCase());
+    if(block) editor.innerHTML=block.replace(/^##\s+[^\n]+\n*/,'').trim();
+  });
+  const leftovers = blocks.filter(block=>{
+    const heading=block.match(/^##\s+([^\n]+)/)?.[1].trim().toLowerCase();
+    return heading ? !known.has(heading) : Boolean(block.trim());
+  });
+  legacyContent = leftovers.map(block=>block.trim()).filter(Boolean).join('\n\n');
+}

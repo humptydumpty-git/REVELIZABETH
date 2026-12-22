@@ -46,19 +46,17 @@ The dashboard is configured for the approved shared Supabase project. The two mi
 - Before launch, test first sign-in/password change, reset link, drafts, publication, unpublishing, deletion, sign-out, and a non-editor account's inability to access drafts or edit articles. Remove test content afterward. Back up content and review access regularly.
 - For a new Supabase project, apply the migrations in order before granting editors:
   `001_articles.sql`, `002_editor_password_change.sql`, `003_testimonies.sql`, `004_books.sql`,
-  `005_testimony_protection.sql`, `006_testimony_link_matching.sql`, and
-  `007_article_pages_videos_messages.sql`. Migration 007 adds article slugs and cover images,
+  `005_testimony_protection.sql`, `006_testimony_link_matching.sql`,
+  `007_article_pages_videos_messages.sql`, and `008_structured_writing.sql`. Migration 007 adds article slugs and cover images,
   a `content_type` column that separates articles from Bible studies, the public
   `ministry-covers` storage bucket, the `ministry_videos` table (RLS: public reads published
   rows only) and the private `ministry_messages` inbox.
 
-The studio supports plain-text articles and Bible studies, categories, short descriptions,
-cover-image uploads (public `ministry-covers` bucket, editors only), custom web addresses,
-previews, drafts, publication, unpublishing and deletion. Published items appear instantly, on
-their own page (`article.html?slug=…`), without redeploying. Text is rendered as text, never as
-HTML, so published content cannot inject scripts. Sub-headings (`## `), pull quotes (`> `) and
-lists (`- ` / `1. `) are supported formatting. The studio does not provide scheduling, revision
-history or MFA enrollment.
+The studio supports simple rich-text writing tools (bold, italic, underline, and lists) and paste from Word. Articles use topic, subtitle, abstract, introduction, body, conclusions, keywords, references, and date written. Bible Studies and Teachings use topic, subtitle, introduction, body, and conclusion. A consistent professional reading style and the ministry motto appear on published writing. Older content that does not match the new sections is retained as earlier content when edited; it is not deleted.
+
+Cover-image uploads (public `ministry-covers` bucket, editors only), custom web addresses, preview, drafts, publication, unpublishing and deletion are also supported. Published items appear instantly on their own page (`article.html?slug=…`), without redeploying. Editor formatting is serialized through a strict allowlist of safe text formatting; scripts and arbitrary pasted HTML are not rendered. The studio does not provide scheduling, revision history or MFA enrollment.
+
+**Database prerequisite:** before deploying the updated editor, review and apply `supabase/008_structured_writing.sql` to the ministry project. It adds subtitle and date-written columns, allows longer abstracts, and permits the Teaching type. This repository change does not alter the live Supabase database. Back up the database first; the migration does not delete or rewrite existing records.
 
 ## Video teachings
 

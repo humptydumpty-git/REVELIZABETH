@@ -17,7 +17,7 @@ const publicBundle = fs.readFileSync('public/js/public.js', 'utf8');
 
 const snapshot = date => ({ toISOString: () => date });
 const ARTICLES = [
-  { id: 'aaa11111', title: 'The Gift of Salvation', slug: 'the-gift-of-salvation-aaa11111', category: 'Biblical Teachings', excerpt: 'Grace upon grace.', body: 'Salvation is a gift.\n\n## Grace upon grace\n\nSaved by grace through faith.\n\n- Not by works\n- But by grace', cover_path: null, content_type: 'article', published_at: '2026-12-07T16:34:05Z' },
+  { id: 'aaa11111', title: 'The Gift of Salvation', slug: 'the-gift-of-salvation-aaa11111', subtitle: 'A reflection on grace', date_written: '2026-12-06', category: 'Biblical Teachings', excerpt: 'Grace upon grace.', body: 'Salvation is a gift.\n\n## Grace upon grace\n\nSaved by grace through faith.\n\n- Not by works\n- But by grace', cover_path: null, content_type: 'article', published_at: '2026-12-07T16:34:05Z' },
   { id: 'bbb22222', title: 'Building a Marriage Rooted in Love', slug: 'building-a-marriage-bbb22222', category: 'Christian Living', excerpt: 'A reflection on marriage.', body: 'Covenant love.', cover_path: 'covers/marriage.jpg', content_type: 'article', published_at: '2026-12-06T10:00:00Z' },
   { id: 'ccc33333', title: 'A Study in the Psalms', slug: 'a-study-in-the-psalms-ccc33333', category: 'Prayer and Devotion', excerpt: 'Structured study.', body: 'The psalms teach us to pray.', cover_path: null, content_type: 'study', published_at: '2026-12-05T10:00:00Z' }
 ];
@@ -57,6 +57,8 @@ function load(page, { fetchImpl, site = {}, url = '' } = {}) {
     navigator: window.navigator,
     location: window.location,
     URL,
+    DOMParser: window.DOMParser,
+    Node: window.Node,
     URLSearchParams,
     URLSearchParams: window.URLSearchParams || URLSearchParams,
     Response,
@@ -172,8 +174,20 @@ function check(name, condition, detail = '') {
   check('reader: article title rendered', document.querySelector('#reader-header h1')?.textContent === 'The Gift of Salvation', document.querySelector('#reader-header h1')?.textContent);
   check('reader: markdown subheading converted to h2', document.querySelectorAll('#article-body h2').length === 1);
   check('reader: bullet list rendered', document.querySelectorAll('#article-body ul li').length === 2);
+  check('reader: subtitle and ministry motto shown', document.querySelector('#reader-header .reader-subtitle')?.textContent === 'A reflection on grace' && document.querySelector('#article-body .piece-motto')?.textContent === 'Touching lives through Christ');
   check('reader: breadcrumb + related articles', document.querySelector('#breadcrumb-title')?.textContent === 'The Gift of Salvation' && document.querySelectorAll('#next-articles .article-card').length >= 1);
   check('reader: no console errors', errors.length === 0, errors.join(' | '));
+}
+
+// Rich text is rendered from a safe tag allowlist; event handlers and scripts never survive.
+{
+  const rich = { id:'ddd44444', title:'Formatted teaching', slug:'the-gift-of-salvation-aaa11111', category:'Biblical Teachings', published:true, excerpt:'', body:'## Body\n\n<p>A <strong>clear</strong> word.</p><script>alert(1)</script><img src=x onerror=alert(1)>', cover_path:null, content_type:'teaching', published_at:'2026-12-08T00:00:00Z' };
+  const fetchImpl=makeFetch({ articles:[rich] });
+  const { window, errors } = load('article.html?slug=the-gift-of-salvation-aaa11111', { fetchImpl });
+  await wait(500);
+  const body=window.document.querySelector('#article-body');
+  check('reader: rich text keeps formatting but removes unsafe tags', body.querySelector('strong')?.textContent==='clear' && body.querySelector('#article-body h2')?.textContent==='Body' && !body.querySelector('script,img,[onerror]'));
+  check('reader: teaching publication includes motto', body.querySelector('.piece-motto')?.textContent==='Touching lives through Christ');
 }
 
 // ------------------------------------------------------------------ videos
@@ -258,8 +272,10 @@ function check(name, condition, detail = '') {
   const { document } = window;
   check('studio: login panel visible for signed-out visitor', document.querySelector('#login-panel').hidden === false);
   check('studio: workspace stays hidden', document.querySelector('#workspace').hidden === true);
-  check('studio: six management tabs', document.querySelectorAll('.studio-tabs button').length === 6);
+  check('studio: seven management tabs', document.querySelectorAll('.studio-tabs button').length === 7);
   check('studio: cover upload + type fields exist', Boolean(document.querySelector('#cover-file')) && Boolean(document.querySelector('#content-type')));
+  check('studio: simple toolbar and requested format section lists', Boolean(document.querySelector('#format-fields')) && /article: \['Abstract','Introduction','Body','Conclusions','Keywords','References'\]/.test(fs.readFileSync('src/admin.js','utf8')) && /study: \['Introduction','Body','Conclusion'\]/.test(fs.readFileSync('src/admin.js','utf8')) && /teaching: \['Introduction','Body','Conclusion'\]/.test(fs.readFileSync('src/admin.js','utf8')));
+  check('studio: new subtitle, date and Word-style toolbar controls', Boolean(document.querySelector('#subtitle-input')) && Boolean(document.querySelector('#date-written')) && /insertUnorderedList/.test(fs.readFileSync('src/admin.js','utf8')));
 }
 
 // ------------------------------------------------------------------ founder bio
@@ -275,7 +291,7 @@ function check(name, condition, detail = '') {
 // ------------------------------------------------------------------ nav & a11y
 {
   const { document } = load('index.html', { fetchImpl: makeFetch() });
-  check('nav: 10 primary links including Give', document.querySelectorAll('#primary-nav a').length === 10, String(document.querySelectorAll('#primary-nav a').length));
+  check('nav: 10 primary links including Give', document.querySelectorAll('#primary-nav a').length === 11, String(document.querySelectorAll('#primary-nav a').length));
   check('nav: About dropdown present', Boolean(document.querySelector('.nav-drop #about-menu a[href="author.html"]')));
   check('a11y: every image has alt text', [...document.querySelectorAll('img')].every(img => img.hasAttribute('alt')));
   check('a11y: single h1 per page', document.querySelectorAll('h1').length === 1);

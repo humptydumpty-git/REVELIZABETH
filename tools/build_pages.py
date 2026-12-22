@@ -19,6 +19,7 @@ NAV = [
     ('index.html', 'Home', 'home'),
     ('articles.html', 'Articles', 'articles'),
     ('studies.html', 'Bible Studies', 'studies'),
+    ('teachings.html', 'Teachings', 'teachings'),
     ('videos.html', 'Video Teachings', 'videos'),
     (None, 'About', 'about'),
     ('testimonies.html', 'Testimonies', 'testimonies'),
@@ -135,7 +136,7 @@ def footer() -> str:
 </div>
 </div>
 <div class="wrap install-help"><details><summary>Install this website on your phone</summary><p>Android: open this site in Chrome, then choose Install app or Add to Home screen from the browser menu. iPhone or iPad: open this site in Safari, tap Share, then Add to Home Screen. Menu names may vary by device.</p></details></div>
-<div class="wrap footer-bottom"><span>© <span id="year"></span> {SITE}. All rights reserved.</span><span>MADE WITH FAITH <b>✦</b></span></div>
+<div class="wrap footer-bottom"><span>© <span id="year"></span> {SITE}. All rights reserved.</span><span>Touching lives through Christ. <b>✦</b></span></div>
 </footer>
 <a class="whatsapp" href="{WHATSAPP}" target="_blank" rel="noopener" aria-label="Chat with the ministry on WhatsApp">{WHATSAPP_SVG}<span>WhatsApp</span></a>
 </body>
@@ -825,26 +826,32 @@ contact = head('Contact', 'Contact Rev. Dr. Elizabeth Ofosu Ministries by email,
 write('contact.html', contact)
 
 # --------------------------------------------------------------------------
-# TEACHINGS HUB (kept for old links)
+# TEACHINGS LIBRARY
 # --------------------------------------------------------------------------
-teachings = head('Teachings', 'Explore biblical teachings, Bible studies and video teachings from Rev. Dr. Elizabeth Ofosu Ministries.',
-                 'teachings') + header('teachings') + f'''
+teachings = head('Teachings', 'Biblical teachings and Christian studies by Rev. Dr. Elizabeth Ofosu.',
+                 'teachings', extra='<script src="public/js/content.js" defer></script>') + header('teachings') + f'''
 <main id="main">
-{page_banner('GROW IN THE WORD', 'Faith for <em>every day.</em>', 'Discover the foundations of our teaching and find encouragement for a Christ-centered life.')}
+{page_banner('TEACHINGS', 'The Word, <em>taught clearly.</em>', 'Biblical teachings, structured studies and reflections for personal growth and group study.')}
 <section class="section">
 <div class="wrap">
 <div class="section-head center">
-<p class="eyebrow"><span></span> EXPLORE &amp; GROW</p>
-<h2>Rooted in <em>the Word.</em></h2>
-<p>Explore the heart of our ministry through teaching, study, and a life rooted in Christ.</p>
+<p class="eyebrow"><span></span> TEACHINGS LIBRARY</p>
+<h2>Teachings that <em>transform.</em></h2>
+<p>Browse articles, Bible studies, and Christian teachings — each with a cover page, structured sections, and a downloadable PDF.</p>
 </div>
-<div class="explore-grid">
-<article class="explore-card"><div class="explore-icon" aria-hidden="true">✧</div><h3>Biblical Teachings</h3><p>Explore the truth of Scripture and grow in understanding of God’s Word.</p><a class="text-link" href="studies.html">BIBLE STUDIES <span>↗</span></a></article>
-<article class="explore-card"><div class="explore-icon" aria-hidden="true">♧</div><h3>Christian Living</h3><p>Find thoughtful guidance for living out your faith in everyday life.</p><a class="text-link" href="articles.html">EXPLORE ARTICLES <span>↗</span></a></article>
-<article class="explore-card"><div class="explore-icon" aria-hidden="true">✞</div><h3>Prayer &amp; Devotion</h3><p>Make space for prayer, reflection, and a closer walk with God.</p><a class="text-link" href="articles.html">EXPLORE ARTICLES <span>↗</span></a></article>
-<article class="explore-card"><div class="explore-icon" aria-hidden="true">✳</div><h3>Theological Studies</h3><p>Engage with Christian theology and discover deeper perspectives on faith.</p><a class="text-link" href="articles.html">EXPLORE ARTICLES <span>↗</span></a></article>
+<div class="library-bar" aria-label="Library controls">
+<div class="filters" id="teaching-filters" role="group" aria-label="Filter by category">
+<button class="filter active" type="button" data-category="all" aria-pressed="true">All</button>
+<button class="filter" type="button" data-category="Theological Articles" aria-pressed="false">Theological</button>
+<button class="filter" type="button" data-category="Biblical Teachings" aria-pressed="false">Biblical</button>
+<button class="filter" type="button" data-category="Christian Living" aria-pressed="false">Christian Living</button>
+<button class="filter" type="button" data-category="Prayer and Devotion" aria-pressed="false">Prayer</button>
 </div>
-<div class="button-row" style="margin-top:34px"><a class="button" href="videos.html">Watch video teachings <span>↗</span></a><a class="button ghost" href="author.html">Meet the teacher <span>↗</span></a></div>
+<div class="search-wrap"><input id="teaching-search" type="search" placeholder="Search teachings…" aria-label="Search teachings"></div>
+</div>
+<p class="library-status" id="teaching-status">Loading teachings…</p>
+<div id="teaching-list" class="article-grid" aria-live="polite"></div>
+<p class="library-count" id="teaching-count" aria-live="polite"></p>
 </div>
 </section>
 <section class="verse"><div class="wrap verse-inner"><span class="verse-cross" aria-hidden="true">✝</span><blockquote>“For the word of God is living and active...”</blockquote><p>HEBREWS 4:12</p></div></section>

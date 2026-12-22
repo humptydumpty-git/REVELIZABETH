@@ -6,7 +6,7 @@ alter table public.ministry_articles
   add column if not exists slug text,
   add column if not exists cover_path text,
   add column if not exists content_type text not null default 'article'
-    check (content_type in ('article', 'study'));
+    check (content_type in ('article', 'study', 'teaching'));
 
 create or replace function public.ministry_slugify(value text) returns text
 language sql immutable strict parallel safe set search_path = '' as $$
