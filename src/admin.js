@@ -57,7 +57,6 @@ function openEditor(article = null) {
   $('#date-written').value = article?.date_written || '';
   $('#editor-motto').textContent = 'Touching lives through Christ';
   $('#category').value = article?.category || 'Theological Articles';
-  $('#excerpt').value = article?.excerpt || '';
   $('#body').value = article?.body || '';
   legacyContent = '';
   $('#slug-input').value = article?.slug || '';
@@ -70,17 +69,12 @@ function openEditor(article = null) {
   if (article && article.published) $('#view-article').href = `article.html?slug=${encodeURIComponent(article.slug)}`;
   $('#publish').textContent = article?.published ? 'Update & keep published ↗' : 'Publish ↗';
   $('#save-draft').textContent = article?.published ? 'Unpublish & save draft' : 'Save as draft';
-  updateExcerptCount();
   renderCoverPreview(currentCoverPath);
   message('');
   renderList();
   renderFormatFields(currentType);
-  populateFormatFields(currentType, $('#body').value);
+  populateFormatFields(currentType, $('#body').value, article?.excerpt || '');
   $('#article-title-input').focus();
-}
-function updateExcerptCount() {
-  const count = $('#excerpt-count');
-  if (count) count.textContent = `${$('#excerpt').value.length} / 10,000`;
 }
 function renderCoverPreview(path) {
   const image = $('#cover-preview');
@@ -148,12 +142,108 @@ if (recoveryLink) sessionStorage.setItem('ministry-password-recovery', 'yes');
 function showPanel(panel) {
   [login, resetPanel, changePanel, workspace].forEach(item => { if (item) item.hidden = item !== panel; });
 }
+
+/* ---------- session security ----------
+   A password is demanded on every access: any session restored from
+   storage is discarded on page load, closing the tab signs out, and
+   five minutes without activity signs out. In-memory data is cleared
+   on every lock-out. */
+const IDLE_LIMIT_MS = 5 * 60 * 1000;
+let authenticated = false;
+let idleTimer = null;
+let lastActivity = 0;
+let lockingOut = false;
+
+function stopIdleTimer() {
+  if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+}
+function startIdleTimer() {
+  stopIdleTimer();
+  if (!authenticated || !configured) return;
+  lastActivity = Date.now();
+  idleTimer = setTimeout(() => { lockForInactivity().catch(() => {}); }, IDLE_LIMIT_MS);
+}
+function noteActivity() {
+  if (!authenticated) return;
+  startIdleTimer();
+}
+function checkIdle() {
+  if (authenticated && lastActivity && Date.now() - lastActivity >= IDLE_LIMIT_MS) {
+    lockForInactivity().catch(() => {});
+  }
+}
+async function lockForInactivity() {
+  if (!authenticated || lockingOut) return;
+  lockingOut = true;
+  try {
+    await endSession('Signed out after 5 minutes of inactivity. Please sign in again.');
+  } finally {
+    lockingOut = false;
+  }
+}
+// Fire-and-forget local sign-out on close/refresh. The token lives in
+// sessionStorage, which the tab discards on close; this also clears any
+// stale localStorage token left by an older build.
+function lockOnUnload() {
+  if (!configured || !supabase) return;
+  try {
+    const result = supabase.auth.signOut({ scope: 'local' });
+    if (result && result.catch) result.catch(() => {});
+  } catch { /* best effort during unload */ }
+  authenticated = false;
+  stopIdleTimer();
+}
+function clearCachedAuthStorage() {
+  try {
+    if (window.localStorage) {
+      Object.keys(window.localStorage)
+        .filter(key => key.startsWith('sb-') && key.endsWith('-auth-token'))
+        .forEach(key => window.localStorage.removeItem(key));
+    }
+  } catch { /* storage may be unavailable */ }
+  try { sessionStorage.removeItem('ministry-password-recovery'); } catch { /* ignore */ }
+}
+// The single place that ends a session: clears data, then demands a
+// fresh password. Used by Sign out, idle lock-out and error paths.
+async function endSession(messageText) {
+  authenticated = false;
+  stopIdleTimer();
+  if (configured && supabase) {
+    try { await supabase.auth.signOut({ scope: 'local' }); } catch { /* keep going to the login panel */ }
+  }
+  clearCachedAuthStorage();
+  recoveryMode = false;
+  const changeForm = $('#change-form');
+  if (changeForm) changeForm.reset();
+  articles = [];
+  videos = [];
+  resetEditor();
+  ['testimonies', 'books', 'videos', 'messages'].forEach(name => {
+    const container = $(`#admin-${name}`);
+    if (container) container.replaceChildren();
+  });
+  const bookForm = $('#book-form');
+  if (bookForm) bookForm.reset();
+  if (typeof selectTab === 'function') selectTab('articles', true);
+  showPanel(login);
+  $('#signout').hidden = true;
+  message(messageText);
+}
+['pointerdown', 'keydown', 'touchstart', 'input', 'click', 'wheel', 'scroll'].forEach(eventName => {
+  window.addEventListener(eventName, noteActivity, { passive: true, capture: true });
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkIdle(); });
+window.addEventListener('focus', checkIdle);
+window.addEventListener('pagehide', lockOnUnload);
+
 async function showWorkspace() {
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionError || !sessionData.session) {
+    authenticated = false;
+    stopIdleTimer();
     if (recoveryMode) {
       recoveryMode = false;
-      sessionStorage.removeItem('ministry-password-recovery');
+      try { sessionStorage.removeItem('ministry-password-recovery'); } catch { /* ignore */ }
       message('The reset link is invalid or expired. Please request a new one.', true);
     }
     showPanel(login);
@@ -162,57 +252,93 @@ async function showWorkspace() {
   }
   const { data: status, error } = await supabase.rpc('ministry_editor_status');
   if (error) {
+    authenticated = false;
+    stopIdleTimer();
     showPanel(login);
     $('#signout').hidden = false;
     message('Could not verify editor access. Please try again.', true);
     return;
   }
   if (status === 'unauthorized') {
-    await supabase.auth.signOut({ scope: 'local' });
-    recoveryMode = false;
-    sessionStorage.removeItem('ministry-password-recovery');
-    showPanel(login);
-    $('#signout').hidden = true;
-    message('This account does not have editor access. Contact the ministry administrator.', true);
+    await endSession('This account does not have editor access. Contact the ministry administrator.');
     return;
   }
   if (recoveryMode || status === 'password_change_required') {
     $('#change-description').textContent = recoveryMode
       ? 'Choose a new password for your account.'
       : 'Your account still uses a temporary password. Choose a new password that only you know.';
+    authenticated = true;
     showPanel(changePanel);
     $('#signout').hidden = false;
+    startIdleTimer();
     message('');
     return;
   }
   if (status !== 'ready') {
+    authenticated = false;
+    stopIdleTimer();
     showPanel(login);
     message('Could not verify editor access. Please contact the administrator.', true);
     return;
   }
   try {
     await loadArticles();
+    authenticated = true;
     showPanel(workspace);
     $('#signout').hidden = false;
+    startIdleTimer();
     message('');
   } catch {
+    authenticated = false;
+    stopIdleTimer();
     showPanel(login);
     $('#signout').hidden = false;
     message('Could not load articles. Check the publishing service setup and try again.', true);
   }
 }
 
+// Every fresh page load — including a refresh — starts signed out.
+// Any session restored from storage is discarded first, so the login
+// prompt is shown irrespective of cached data or the same device.
+// Password-reset links are the only exception: they carry their own
+// one-time recovery session, which the change-password panel consumes
+// and then signs out again.
+async function requirePasswordOnLoad() {
+  if (recoveryLink) {
+    await showWorkspace().catch(() => {
+      showPanel(login);
+      message('Could not verify the reset link. Please request another.', true);
+    });
+    return;
+  }
+  try { await supabase.auth.signOut({ scope: 'local' }); } catch { /* already signed out */ }
+  clearCachedAuthStorage();
+  authenticated = false;
+  stopIdleTimer();
+  recoveryMode = false;
+  showPanel(login);
+  $('#signout').hidden = true;
+  message('Please sign in. A password is asked for every visit.');
+}
+
 if (!configured) {
   $('#setup-notice').hidden = false;
+  showPanel(login);
 } else {
   supabase.auth.onAuthStateChange(event => {
     if (event === 'PASSWORD_RECOVERY') {
       recoveryMode = true;
-      sessionStorage.setItem('ministry-password-recovery', 'yes');
+      try { sessionStorage.setItem('ministry-password-recovery', 'yes'); } catch { /* ignore */ }
       setTimeout(() => showWorkspace().catch(() => message('Could not verify the reset link. Please request another.', true)), 0);
     }
+    if (event === 'SIGNED_OUT') {
+      authenticated = false;
+      stopIdleTimer();
+      if (workspace && !workspace.hidden) showPanel(login);
+      $('#signout').hidden = true;
+    }
   });
-  showWorkspace().catch(() => {
+  requirePasswordOnLoad().catch(() => {
     showPanel(login);
     message('Could not connect to the publishing service. Please try again.', true);
   });
@@ -272,7 +398,9 @@ $('#change-form').addEventListener('submit', async event => {
     if (error) throw error;
     event.currentTarget.reset();
     recoveryMode = false;
-    sessionStorage.removeItem('ministry-password-recovery');
+    authenticated = false;
+    stopIdleTimer();
+    try { sessionStorage.removeItem('ministry-password-recovery'); } catch { /* ignore */ }
     const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
     if (signOutError) {
       message('Password changed, but sign-out failed. Please sign out and sign in again.', true);
@@ -289,24 +417,7 @@ $('#change-form').addEventListener('submit', async event => {
 });
 $('#signout').addEventListener('click', async () => {
   if (!canDiscard()) return;
-  const { error } = await supabase.auth.signOut({ scope: 'local' });
-  if (error) { message('Could not sign out. Please try again.', true); return; }
-  recoveryMode = false;
-  sessionStorage.removeItem('ministry-password-recovery');
-  $('#change-form').reset();
-  articles = [];
-  videos = [];
-  resetEditor();
-  ['testimonies', 'books', 'videos', 'messages'].forEach(name => {
-    const container = $(`#admin-${name}`);
-    if (container) container.replaceChildren();
-  });
-  const bookForm = $('#book-form');
-  if (bookForm) bookForm.reset();
-  selectTab('articles', true);
-  showPanel(login);
-  $('#signout').hidden = true;
-  message('Signed out.');
+  await endSession('Signed out.');
 });
 
 /* ---------- tabs ---------- */
@@ -351,7 +462,6 @@ $('#refresh-messages').addEventListener('click', () => loadAdminMessages());
 newButton.addEventListener('click', () => openEditor());
 form.addEventListener('input', () => { dirty = true; });
 form.addEventListener('submit', event => event.preventDefault());
-$('#excerpt').addEventListener('input', updateExcerptCount);
 $('#content-type').addEventListener('change', event => {
   currentType = event.target.value;
   $('#editor-form-heading').textContent = `${currentId ? 'Edit' : 'Write'} ${currentType === 'study' ? 'Bible study' : currentType === 'teaching' ? 'Christian teaching' : 'article'}`;
@@ -401,12 +511,17 @@ async function save(published) {
   if (!form.reportValidity()) return;
   const existing = articles.find(article => article.id === currentId);
   if (!published && existing?.published && !window.confirm('This will remove the item from the public website. Continue?')) return;
+  // The first writing section doubles as the library summary: the
+  // Abstract for an Article, the Introduction for a Study/Teaching.
+  // It is stored as plain text in `excerpt`; the rich version stays
+  // in `body` under its own heading, in format order.
+  const firstSection = $(`#fmt-${type}-0`);
   const values = {
     title: $('#article-title-input').value.trim(),
     subtitle: $('#subtitle-input').value.trim(),
     date_written: $('#date-written').value || null,
     category: $('#category').value,
-    excerpt: $('#excerpt').value.trim() || plainEditor($(`#fmt-${type}-0`)).slice(0, 10000),
+    excerpt: firstSection ? plainEditor(firstSection).slice(0, 10000) : '',
     body: $('#body').value.trim(),
     published,
     content_type: $('#content-type').value
@@ -418,7 +533,7 @@ async function save(published) {
     return;
   }
   if (values.excerpt.length > 10000) {
-    message('The abstract must be 10,000 characters or fewer.', true);
+    message('The first section must be 10,000 characters or fewer.', true);
     return;
   }
   const buttons = Array.from(form.querySelectorAll('button'));
@@ -491,10 +606,21 @@ function renderPreviewSections(container,type) {
   const motto=document.createElement('p'); motto.className='piece-motto'; motto.textContent='Touching lives through Christ'; container.append(motto);
 }
 $('#preview').addEventListener('click', () => {
+  const type = $('#content-type').value;
   $('#preview-title').textContent = $('#article-title-input').value.trim() || 'Untitled';
-  $('#preview-meta').textContent = `${$('#category').value} · ${$('#content-type').value === 'study' ? 'Bible Study' : $('#content-type').value === 'teaching' ? 'Christian Teaching' : 'Article'}`;
+  $('#preview-meta').textContent = `${$('#category').value} · ${type === 'study' ? 'Bible Study' : type === 'teaching' ? 'Christian Teaching' : 'Article'}`;
+  if ($('#date-written').value) {
+    $('#preview-meta').textContent += ` · ${new Date(`${$('#date-written').value}T00:00:00`).toLocaleDateString('en', { year: 'numeric', month: 'long', day: 'numeric' })}`;
+  }
   const body = $('#preview-body');
-  renderPreviewSections(body, $('#content-type').value);
+  renderPreviewSections(body, type);
+  const subtitle = $('#subtitle-input').value.trim();
+  if (subtitle) {
+    const sub = document.createElement('p');
+    sub.className = 'reader-subtitle';
+    sub.textContent = subtitle;
+    body.prepend(sub);
+  }
   $('#preview-meta').textContent += ' · Touching lives through Christ';
   $('#preview-dialog').showModal();
 });
@@ -503,6 +629,9 @@ $('#preview-dialog').addEventListener('click', event => {
   if (event.target === $('#preview-dialog')) $('#preview-dialog').close();
 });
 window.addEventListener('beforeunload', event => {
+  // Closing or refreshing signs out (pagehide does the same), even if
+  // the browser also warns about unsaved changes.
+  lockOnUnload();
   if (dirty) {
     event.preventDefault();
     event.returnValue = '';
@@ -867,11 +996,41 @@ $('#book-form').addEventListener('submit', async event => {
     button.disabled = false;
   }
 });
+// Rev. Dr. Elizabeth Ofosu's writing formats, in publication order.
+// The header fields above the sections are always: Topic (title),
+// Subtitle, and Date written; the ministry motto is shown on the
+// finished piece. The sections below are written in this order.
 const FORMATS = {
-  article: ['Abstract','Introduction','Body','Conclusions','Keywords','References'],
+  article: ['Abstract','Introduction','Main body','Conclusions','Keywords','References'],
   study: ['Introduction','Body','Conclusion'],
   teaching: ['Introduction','Body','Conclusion']
 };
+// Headings written by older builds, mapped onto the current labels so
+// existing pieces open in the right box instead of "Earlier content".
+const FORMAT_ALIASES = {
+  article: { body: 'Main body', 'main-body': 'Main body', conclusion: 'Conclusions' },
+  study: {},
+  teaching: {}
+};
+const FORMAT_OUTLINE = {
+  article: 'Topic → Subtitle → Date → Abstract → Introduction → Main body → Conclusions → Keywords → References → Motto',
+  study: 'Topic → Subtitle → Date → Introduction → Body → Conclusion → Motto',
+  teaching: 'Topic → Subtitle → Date → Introduction → Body → Conclusion → Motto'
+};
+const FORMAT_PLACEHOLDERS = {
+  Abstract: 'Write a short summary of the whole piece. This also appears on library cards.',
+  Introduction: 'Introduce the topic and why it matters.',
+  'Main body': 'Write the main body of the piece here.',
+  Body: 'Write the body of the piece here.',
+  Conclusions: 'Conclude the piece and leave the reader with a clear takeaway.',
+  Keywords: 'Separate keywords with commas, for example: faith, prayer, grace.',
+  References: 'List sources and references, one per line.',
+  Conclusion: 'Conclude the piece and leave the reader with a clear takeaway.'
+};
+function formatLabel(type, heading) {
+  const key = String(heading || '').trim().toLowerCase();
+  return (FORMAT_ALIASES[type] || {})[key] || (FORMATS[type] || []).find(label => label.toLowerCase() === key) || null;
+}
 
 function editorHTML(editor) {
   const clean = node => {
@@ -898,10 +1057,12 @@ function renderFormatFields(type) {
   const container = $('#format-fields');
   if (!container) return;
   const sections = FORMATS[type] || FORMATS.article;
+  const outline = $('#format-outline');
+  if (outline) outline.textContent = FORMAT_OUTLINE[type] || FORMAT_OUTLINE.article;
   container.replaceChildren();
   sections.forEach((label, idx) => {
     const wrap = document.createElement('div'); wrap.className = 'format-row';
-    const lbl = document.createElement('label'); lbl.textContent = label; lbl.htmlFor = `fmt-${type}-${idx}`;
+    const lbl = document.createElement('label'); lbl.textContent = `${idx + 1}. ${label}`; lbl.htmlFor = `fmt-${type}-${idx}`;
     const toolbar = document.createElement('div'); toolbar.className = 'writing-toolbar'; toolbar.setAttribute('role','toolbar'); toolbar.setAttribute('aria-label', `${label} formatting`);
     [['bold','B','Bold'],['italic','I','Italic'],['underline','U','Underline'],['insertUnorderedList','• List','Bulleted list'],['insertOrderedList','1. List','Numbered list']].forEach(([cmd,text,title])=>{
       const b=document.createElement('button'); b.type='button'; b.className='format-tool'; b.title=title; b.setAttribute('aria-label',title); b.textContent=text;
@@ -910,7 +1071,7 @@ function renderFormatFields(type) {
       b.addEventListener('click',()=>{ const editor=wrap.querySelector('[contenteditable]'); editor.focus(); document.execCommand(cmd,false,null); dirty=true; });
       toolbar.append(b);
     });
-    const editor=document.createElement('div'); editor.id=`fmt-${type}-${idx}`; editor.className='rich-field'; editor.contentEditable='true'; editor.setAttribute('role','textbox'); editor.setAttribute('aria-multiline','true'); editor.setAttribute('aria-labelledby',lbl.id=`fmt-label-${type}-${idx}`); editor.dataset.placeholder=`Write your ${label.toLowerCase()} here. Paste from Word if you wish…`;
+    const editor=document.createElement('div'); editor.id=`fmt-${type}-${idx}`; editor.className='rich-field'; editor.contentEditable='true'; editor.setAttribute('role','textbox'); editor.setAttribute('aria-multiline','true'); editor.setAttribute('aria-labelledby',lbl.id=`fmt-label-${type}-${idx}`); editor.dataset.placeholder=FORMAT_PLACEHOLDERS[label] || `Write your ${label.toLowerCase()} here. Paste from Word if you wish…`;
     editor.addEventListener('input',()=>{ syncBody(type); dirty=true; });
     editor.addEventListener('paste',()=>setTimeout(()=>{ syncBody(type); },0));
     wrap.append(lbl,toolbar,editor); container.append(wrap);
@@ -922,19 +1083,31 @@ function syncBody(type) {
   if (legacyContent) parts.push(`## Earlier content (preserved)\n\n${legacyContent}`);
   $('#body').value=parts.join('\n\n');
 }
-function populateFormatFields(type, bodyText) {
+function populateFormatFields(type, bodyText, excerpt = '') {
   const sections=FORMATS[type]||FORMATS.article;
-  if(!bodyText) return;
+  legacyContent = '';
+  if(!bodyText) {
+    // A piece saved before sections existed may only have a summary.
+    // Seed the Abstract with it rather than losing it.
+    if (type === 'article' && excerpt) {
+      const editor = $(`#fmt-${type}-0`);
+      if (editor) editor.textContent = excerpt;
+    }
+    return;
+  }
   const blocks=bodyText.split(/(?=^##\s)/m);
-  const known = new Set(sections.map(label=>label.toLowerCase()));
   sections.forEach((label,i)=>{
     const editor=$(`#fmt-${type}-${i}`); if(!editor) return;
-    const block=blocks.find(b=>b.match(/^##\s+([^\n]+)/)?.[1].trim().toLowerCase()===label.toLowerCase());
+    const block=blocks.find(b=>formatLabel(type, b.match(/^##\s+([^\n]+)/)?.[1])===label);
     if(block) editor.innerHTML=block.replace(/^##\s+[^\n]+\n*/,'').trim();
+    else if (type === 'article' && label === 'Abstract' && excerpt) {
+      // Summary stored before the Abstract box existed.
+      editor.textContent = excerpt;
+    }
   });
   const leftovers = blocks.filter(block=>{
-    const heading=block.match(/^##\s+([^\n]+)/)?.[1].trim().toLowerCase();
-    return heading ? !known.has(heading) : Boolean(block.trim());
+    const heading=block.match(/^##\s+([^\n]+)/)?.[1]?.trim();
+    return heading ? !formatLabel(type, heading) : Boolean(block.trim());
   });
   legacyContent = leftovers.map(block=>block.trim()).filter(Boolean).join('\n\n');
 }

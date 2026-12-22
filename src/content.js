@@ -369,7 +369,10 @@ if (readerHeader) {
       if (item.date) metaRow.append(create('span', 'dot', ''), create('span', '', item.date));
       meta.append(metaRow, create('h1', '', item.title));
       if (item.subtitle) meta.append(create('p', 'reader-subtitle', item.subtitle));
-      if (item.excerpt) meta.append(create('p', 'reader-deck', item.excerpt));
+      // Structured pieces carry their Abstract/Introduction as a body
+      // heading, so the header deck would duplicate it. Only show the
+      // summary in the header for older, unheaded pieces.
+      if (item.excerpt && !/(^|\n)##\s+/.test(item.body || '')) meta.append(create('p', 'reader-deck', item.excerpt));
       const crumb = $('#breadcrumb-title');
       if (crumb) crumb.textContent = item.title;
       const description = $('meta[name="description"]');

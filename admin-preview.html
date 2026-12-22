@@ -44,6 +44,7 @@
 </form>
 <button type="button" id="forgot-password" class="forgot-link">Forgot your password?</button>
 <p class="login-help">Accounts are created by the ministry administrator.</p>
+<p class="login-help">For your safety, your password is always asked for — even on this device and after a refresh. The studio signs out when the tab closes or after 5 minutes without activity.</p>
 </section>
 
 <section id="reset-panel" class="login-panel" hidden>
@@ -145,13 +146,11 @@
 </select>
 </div>
 </div>
-<label for="excerpt">Short description / abstract <span style="font-weight:400;color:#8a8a8a">— shown on library cards</span></label>
-<textarea id="excerpt" name="excerpt" rows="3" maxlength="10000" placeholder="A brief summary for readers."></textarea>
-<p class="char-count" id="excerpt-count">0 / 500</p>
 <div id="format-box" class="format-box">
 <p class="piece-motto" id="editor-motto">Touching lives through Christ</p>
 <h3>Write your sections</h3>
-<p class="format-help">Use the simple tools to format your writing, or paste from Word. Your published work uses a consistent, readable style.</p>
+<p class="format-help" id="format-outline"></p>
+<p class="format-help">Use the simple tools to format your writing, or paste from Word. Your published work uses a consistent, readable style, in the order shown above. For an Article, the Abstract also appears as the short summary on library cards.</p>
 <div id="format-fields"></div>
 </div>
 <textarea id="body" name="body" hidden aria-hidden="true"></textarea>
