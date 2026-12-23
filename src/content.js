@@ -290,7 +290,12 @@ function renderProse(container, body) {
         if (!raw) return;
         raw.split(/\n\s*\n/).map(part=>part.trim()).filter(Boolean).forEach(part=>{
           const heading = /^##\s+(.+)$/.exec(part);
-          if (heading) { target.append(create('h2', '', heading[1].trim())); return; }
+          if (heading) {
+            const title = heading[1].trim();
+            // “Body” is an editor-only section label, not a reader-facing heading.
+            if (!/^body$/i.test(title)) target.append(create('h2', '', title));
+            return;
+          }
           const lines = part.split('\n').map(line=>line.trim()).filter(Boolean);
           if (lines.length && lines.every(line=>/^[-*•]\s+/.test(line))) {
             const list=document.createElement('ul'); lines.forEach(line=>list.append(create('li','',line.replace(/^[-*•]\s+/,'')))); target.append(list); return;
@@ -331,7 +336,8 @@ function renderProse(container, body) {
     }
     const heading = /^#{2,3}\s+(.*)$/.exec(text);
     if (heading) {
-      container.append(create('h2', '', heading[1]));
+      // Suppress the generic section name used by the admin form.
+      if (!/^body$/i.test(heading[1].trim())) container.append(create('h2', '', heading[1]));
       return;
     }
     if (/^>\s+/.test(text)) {
