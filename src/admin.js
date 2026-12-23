@@ -873,6 +873,39 @@ const FORMATS = {
   teaching: ['Introduction','Body','Conclusion']
 };
 
+function sanitizePastedContent(html, plainText) {
+  const escapeHTML = value => value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;');
+  if (!html) {
+    return (plainText || '').split(/\r?\n/).map(line => line.trim() ? `<p>${escapeHTML(line)}</p>` : '<br>').join('');
+  }
+  const source = new DOMParser().parseFromString(html,'text/html').body;
+  const allowed = new Set(['P','STRONG','B','EM','I','U','UL','OL','LI','BLOCKQUOTE','H2','H3','BR','A']);
+  const discarded = new Set(['SCRIPT','STYLE','IFRAME','OBJECT','SVG','MATH']);
+  const keepEmphasis = (node, content) => {
+    const style=node.style;
+    let result=content;
+    if (style?.textDecorationLine?.includes('underline') || style?.textDecoration?.includes('underline')) result=`<u>${result}</u>`;
+    if (style?.fontStyle==='italic') result=`<em>${result}</em>`;
+    if (style?.fontWeight==='bold' || Number(style?.fontWeight)>=600) result=`<strong>${result}</strong>`;
+    return result;
+  };
+  const clean = node => {
+    if (node.nodeType === Node.TEXT_NODE) return escapeHTML(node.textContent);
+    if (node.nodeType !== Node.ELEMENT_NODE || discarded.has(node.tagName)) return '';
+    const content = [...node.childNodes].map(clean).join('');
+    if (node.tagName === 'DIV') return content ? `<p>${keepEmphasis(node,content)}</p>` : '';
+    if (!allowed.has(node.tagName)) return keepEmphasis(node,content);
+    const tag = node.tagName.toLowerCase();
+    if (tag === 'BR') return '<br>';
+    if (tag === 'A') {
+      const href = node.getAttribute('href') || '';
+      return /^https?:\/\//i.test(href) ? `<a href="${escapeHTML(href)}">${content}</a>` : content;
+    }
+    return `<${tag}>${content}</${tag}>`;
+  };
+  return [...source.childNodes].map(clean).join('');
+}
+
 function editorHTML(editor) {
   const clean = node => {
     if (node.nodeType === Node.TEXT_NODE) return node.textContent.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -912,7 +945,17 @@ function renderFormatFields(type) {
     });
     const editor=document.createElement('div'); editor.id=`fmt-${type}-${idx}`; editor.className='rich-field'; editor.contentEditable='true'; editor.setAttribute('role','textbox'); editor.setAttribute('aria-multiline','true'); editor.setAttribute('aria-labelledby',lbl.id=`fmt-label-${type}-${idx}`); editor.dataset.placeholder=`Write your ${label.toLowerCase()} here. Paste from Word if you wish…`;
     editor.addEventListener('input',()=>{ syncBody(type); dirty=true; });
-    editor.addEventListener('paste',()=>setTimeout(()=>{ syncBody(type); },0));
+    editor.addEventListener('paste',event=>{
+      event.preventDefault();
+      const clipboard=event.clipboardData;
+      const html=clipboard?.getData('text/html') || '';
+      const text=clipboard?.getData('text/plain') || '';
+      const cleaned=sanitizePastedContent(html,text);
+      editor.focus();
+      document.execCommand('insertHTML',false,cleaned);
+      syncBody(type);
+      dirty=true;
+    });
     wrap.append(lbl,toolbar,editor); container.append(wrap);
   });
 }
@@ -930,7 +973,10 @@ function populateFormatFields(type, bodyText) {
   sections.forEach((label,i)=>{
     const editor=$(`#fmt-${type}-${i}`); if(!editor) return;
     const block=blocks.find(b=>b.match(/^##\s+([^\n]+)/)?.[1].trim().toLowerCase()===label.toLowerCase());
-    if(block) editor.innerHTML=block.replace(/^##\s+[^\n]+\n*/,'').trim();
+    if(block) {
+      const content=block.replace(/^##\s+[^\n]+\n*/,'').trim();
+      editor.innerHTML=sanitizePastedContent(content,content);
+    }
   });
   const leftovers = blocks.filter(block=>{
     const heading=block.match(/^##\s+([^\n]+)/)?.[1].trim().toLowerCase();

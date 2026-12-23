@@ -186,7 +186,7 @@ function check(name, condition, detail = '') {
   const { window, errors } = load('article.html?slug=the-gift-of-salvation-aaa11111', { fetchImpl });
   await wait(500);
   const body=window.document.querySelector('#article-body');
-  check('reader: rich text keeps formatting but removes unsafe tags', body.querySelector('strong')?.textContent==='clear' && body.querySelector('#article-body h2')?.textContent==='Body' && !body.querySelector('script,img,[onerror]'));
+  check('reader: rich text keeps emphasis, hides generic Body label, and removes unsafe tags', body.querySelector('strong')?.textContent==='clear' && ![...body.querySelectorAll('h2,h3')].some(heading=>heading.textContent.trim().toLowerCase()==='body') && !body.querySelector('script,img,[onerror]'));
   check('reader: teaching publication includes motto', body.querySelector('.piece-motto')?.textContent==='Touching lives through Christ');
 }
 
