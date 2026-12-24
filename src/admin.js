@@ -1,4 +1,5 @@
 import { configured, supabase, recoveryLink, site } from './client.js';
+import { renderWriting } from './writing.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const login = $('#login-panel');
@@ -485,8 +486,9 @@ function renderPreviewSections(container,type) {
     const editor=$(`#fmt-${type}-${i}`); if(!editor || !plainEditor(editor)) return;
     const heading=document.createElement('h3'); heading.textContent=label;
     const section=document.createElement('div'); section.className='article-body-prose';
-    section.innerHTML=editorHTML(editor);
-    container.append(heading,section);
+    renderWriting(section,editorHTML(editor));
+    if(!/^body$/i.test(label)) container.append(heading);
+    container.append(section);
   });
   const motto=document.createElement('p'); motto.className='piece-motto'; motto.textContent='Touching lives through Christ'; container.append(motto);
 }
@@ -874,36 +876,12 @@ const FORMATS = {
 };
 
 function sanitizePastedContent(html, plainText) {
-  const escapeHTML = value => value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;');
-  if (!html) {
-    return (plainText || '').split(/\r?\n/).map(line => line.trim() ? `<p>${escapeHTML(line)}</p>` : '<br>').join('');
-  }
-  const source = new DOMParser().parseFromString(html,'text/html').body;
-  const allowed = new Set(['P','STRONG','B','EM','I','U','UL','OL','LI','BLOCKQUOTE','H2','H3','BR','A']);
-  const discarded = new Set(['SCRIPT','STYLE','IFRAME','OBJECT','SVG','MATH']);
-  const keepEmphasis = (node, content) => {
-    const style=node.style;
-    let result=content;
-    if (style?.textDecorationLine?.includes('underline') || style?.textDecoration?.includes('underline')) result=`<u>${result}</u>`;
-    if (style?.fontStyle==='italic') result=`<em>${result}</em>`;
-    if (style?.fontWeight==='bold' || Number(style?.fontWeight)>=600) result=`<strong>${result}</strong>`;
-    return result;
-  };
-  const clean = node => {
-    if (node.nodeType === Node.TEXT_NODE) return escapeHTML(node.textContent);
-    if (node.nodeType !== Node.ELEMENT_NODE || discarded.has(node.tagName)) return '';
-    const content = [...node.childNodes].map(clean).join('');
-    if (node.tagName === 'DIV') return content ? `<p>${keepEmphasis(node,content)}</p>` : '';
-    if (!allowed.has(node.tagName)) return keepEmphasis(node,content);
-    const tag = node.tagName.toLowerCase();
-    if (tag === 'BR') return '<br>';
-    if (tag === 'A') {
-      const href = node.getAttribute('href') || '';
-      return /^https?:\/\//i.test(href) ? `<a href="${escapeHTML(href)}">${content}</a>` : content;
-    }
-    return `<${tag}>${content}</${tag}>`;
-  };
-  return [...source.childNodes].map(clean).join('');
+  const markdown = plainText || '';
+  const containsMarkdown = /(^|\n)\s{0,3}(?:#{1,6}\s+|[-*•]\s+|\d+[.)]\s+|>\s?)|\*\*[^*]+\*\*|__[^_]+__|\*[^*\n]+\*|_[^_\n]+_/m.test(markdown);
+  const source = containsMarkdown ? markdown : (html || markdown);
+  const normalized = document.createElement('div');
+  renderWriting(normalized, source);
+  return normalized.innerHTML;
 }
 
 function editorHTML(editor) {

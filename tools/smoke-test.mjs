@@ -154,7 +154,7 @@ function check(name, condition, detail = '') {
   const errors = [];
   const context = vm.createContext({
     window, document: window.document, navigator: window.navigator, location: window.location,
-    URLSearchParams, URL, Response, Headers, Request,
+    URLSearchParams, URL, Response, Headers, Request, DOMParser: window.DOMParser, Node: window.Node,
     WebSocket: class { constructor() {} addEventListener() {} removeEventListener() {} close() {} send() {} },
     setTimeout, clearTimeout, setInterval, clearInterval, Promise, Date, Math, JSON,
     fetch: (...args) => fetchImpl(...args),
@@ -181,13 +181,20 @@ function check(name, condition, detail = '') {
 
 // Rich text is rendered from a safe tag allowlist; event handlers and scripts never survive.
 {
-  const rich = { id:'ddd44444', title:'Formatted teaching', slug:'the-gift-of-salvation-aaa11111', category:'Biblical Teachings', published:true, excerpt:'', body:'## Body\n\n<p>A <strong>clear</strong> word.</p><script>alert(1)</script><img src=x onerror=alert(1)>', cover_path:null, content_type:'teaching', published_at:'2026-12-08T00:00:00Z' };
+  const rich = { id:'ddd44444', title:'Formatted teaching', slug:'the-gift-of-salvation-aaa11111', category:'Biblical Teachings', published:true, excerpt:'', body:'## Body\n\n<p>A <strong>clear</strong> word.</p><span style="font-size:60px;text-align:center;font-weight:bold">Styled emphasis</span><script>alert(1)</script><img src=x onerror=alert(1)>', cover_path:null, content_type:'teaching', published_at:'2026-12-08T00:00:00Z' };
   const fetchImpl=makeFetch({ articles:[rich] });
   const { window, errors } = load('article.html?slug=the-gift-of-salvation-aaa11111', { fetchImpl });
   await wait(500);
   const body=window.document.querySelector('#article-body');
-  check('reader: rich text keeps emphasis, hides generic Body label, and removes unsafe tags', body.querySelector('strong')?.textContent==='clear' && ![...body.querySelectorAll('h2,h3')].some(heading=>heading.textContent.trim().toLowerCase()==='body') && !body.querySelector('script,img,[onerror]'));
+  check('reader: rich text keeps emphasis, hides generic Body label, and removes unsafe tags', body.querySelector('strong')?.textContent==='clear' && body.querySelectorAll('strong')[1]?.textContent==='Styled emphasis' && !body.querySelector('[style]') && ![...body.querySelectorAll('h2,h3')].some(heading=>heading.textContent.trim().toLowerCase()==='body') && !body.querySelector('script,img,[onerror]'));
   check('reader: teaching publication includes motto', body.querySelector('.piece-motto')?.textContent==='Touching lives through Christ');
+
+  const aiDraft={ id:'eee55555', title:'Claude draft', slug:'the-gift-of-salvation-aaa11111', category:'Biblical Teachings', published:true, excerpt:'', body:'# An AI-written reflection\n\n## Body\n\nGod’s grace is **steady** and *sufficient*.\n\n- Read the Word\n\n> Be still and know.', cover_path:null, content_type:'study', published_at:'2026-12-09T00:00:00Z' };
+  const aiFetch=makeFetch({ articles:[aiDraft] });
+  const aiPage=load('article.html?slug=the-gift-of-salvation-aaa11111', { fetchImpl:aiFetch });
+  await wait(300);
+  const aiBody=aiPage.window.document.querySelector('#article-body');
+  check('reader: Claude-style Markdown uses the shared heading, emphasis, list, and quote format', aiBody.querySelector('h2')?.textContent==='An AI-written reflection' && aiBody.querySelector('strong')?.textContent==='steady' && aiBody.querySelector('em')?.textContent==='sufficient' && aiBody.querySelector('ul li')?.textContent==='Read the Word' && aiBody.querySelector('blockquote')?.textContent==='Be still and know.' && ![...aiBody.querySelectorAll('h2,h3')].some(heading=>heading.textContent.trim().toLowerCase()==='body'));
 }
 
 // ------------------------------------------------------------------ videos

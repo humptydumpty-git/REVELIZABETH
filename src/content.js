@@ -1,4 +1,5 @@
 import { configured, supabase, site } from './client.js';
+import { renderWriting } from './writing.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const create = (tag, className, text) => {
@@ -280,74 +281,7 @@ if (homeList) {
    Article reader page
    ============================================================ */
 function renderProse(container, body) {
-  container.replaceChildren();
-  if (/<(?:p|strong|em|u|ul|ol|blockquote|h2|h3|a)(?:\s|>)/i.test(body)) {
-    const parsed = new DOMParser().parseFromString(`<div>${body}</div>`, 'text/html').body.firstElementChild;
-    const allowed = new Set(['P','STRONG','EM','U','UL','OL','LI','BLOCKQUOTE','H2','H3','BR','A']);
-    const copy = (source,target) => [...source.childNodes].forEach(node => {
-      if (node.nodeType === Node.TEXT_NODE) {
-        const raw = node.textContent.trim();
-        if (!raw) return;
-        raw.split(/\n\s*\n/).map(part=>part.trim()).filter(Boolean).forEach(part=>{
-          const heading = /^##\s+(.+)$/.exec(part);
-          if (heading) {
-            const title = heading[1].trim();
-            // “Body” is an editor-only section label, not a reader-facing heading.
-            if (!/^body$/i.test(title)) target.append(create('h2', '', title));
-            return;
-          }
-          const lines = part.split('\n').map(line=>line.trim()).filter(Boolean);
-          if (lines.length && lines.every(line=>/^[-*•]\s+/.test(line))) {
-            const list=document.createElement('ul'); lines.forEach(line=>list.append(create('li','',line.replace(/^[-*•]\s+/,'')))); target.append(list); return;
-          }
-          if (lines.length && lines.every(line=>/^\d+[.)]\s+/.test(line))) {
-            const list=document.createElement('ol'); lines.forEach(line=>list.append(create('li','',line.replace(/^\d+[.)]\s+/,'')))); target.append(list); return;
-          }
-          if (/^>\s+/.test(part)) { target.append(create('blockquote','',part.replace(/^>\s+/gm,''))); return; }
-          target.append(create('p','',part.replace(/\n/g,' ')));
-        });
-      }
-      else if (node.nodeType === Node.ELEMENT_NODE) {
-        const tag = node.tagName;
-        if (['SCRIPT','STYLE','IFRAME','OBJECT','SVG','MATH'].includes(tag)) return;
-        if (!allowed.has(tag)) { copy(node,target); return; }
-        const el=document.createElement(tag.toLowerCase());
-        if(tag==='A') { const href=node.getAttribute('href')||''; if(!/^https?:\/\//i.test(href)) { copy(node,target); return; } el.href=href; el.rel='noopener noreferrer'; }
-        copy(node,el); target.append(el);
-      }
-    });
-    copy(parsed,container); return;
-  }
-  body.split(/\n\s*\n/).forEach(block => {
-    const text = block.trim();
-    if (!text) return;
-    const lines = text.split('\n').map(line => line.trim()).filter(Boolean);
-    if (lines.length > 1 && lines.every(line => /^[-*•]\s+/.test(line))) {
-      const ul = document.createElement('ul');
-      lines.forEach(line => ul.append(create('li', '', line.replace(/^[-*•]\s+/, ''))));
-      container.append(ul);
-      return;
-    }
-    if (lines.length > 1 && lines.every(line => /^\d+[.)]\s+/.test(line))) {
-      const ol = document.createElement('ol');
-      lines.forEach(line => ol.append(create('li', '', line.replace(/^\d+[.)]\s+/, ''))));
-      container.append(ol);
-      return;
-    }
-    const heading = /^#{2,3}\s+(.*)$/.exec(text);
-    if (heading) {
-      // Suppress the generic section name used by the admin form.
-      if (!/^body$/i.test(heading[1].trim())) container.append(create('h2', '', heading[1]));
-      return;
-    }
-    if (/^>\s+/.test(text)) {
-      const quote = document.createElement('blockquote');
-      quote.textContent = text.replace(/^>\s+/gm, '');
-      container.append(quote);
-      return;
-    }
-    container.append(create('p', '', text.replace(/\n/g, ' ')));
-  });
+  renderWriting(container, body);
 }
 
 const readerHeader = $('#reader-header');
