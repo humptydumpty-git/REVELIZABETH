@@ -784,29 +784,44 @@ async function loadAdminTestimonies() {
 async function loadAdminBooks() {
   const container = $('#admin-books');
   if (!container) return;
-  container.textContent = 'Loading ebooks…';
+  const note = (text) => {
+    const p = document.createElement('p');
+    p.className = 'listing-empty';
+    p.textContent = text;
+    return p;
+  };
+  container.replaceChildren(note('Loading ebooks…'));
   try {
     const { data, error } = await supabase.from('ministry_free_books').select('*').order('created_at', { ascending: false });
     if (error) throw error;
     container.replaceChildren();
-    if (!data.length) {
-      const p = document.createElement('p');
-      p.className = 'listing-empty';
-      p.textContent = 'No free ebooks uploaded yet.';
-      container.append(p);
-      return;
-    }
+    if (!data.length) { container.append(note('No free ebooks uploaded yet. Upload your first ebook above.')); return; }
     data.forEach(book => {
       const card = document.createElement('article');
       card.className = 'listing-card';
+      card.append(makeCoverBlock(book.cover_path, 'No cover'));
+
       const body = document.createElement('div');
       body.className = 'listing-body';
+      const top = document.createElement('div');
+      top.className = 'listing-top';
       const title = document.createElement('h4');
       title.className = 'listing-title';
       title.textContent = book.title;
-      const description = document.createElement('p');
-      description.className = 'listing-meta';
-      description.textContent = book.description || 'No description';
+      const pill = document.createElement('span');
+      pill.className = 'status-pill status-live';
+      pill.textContent = 'Free';
+      top.append(title, pill);
+
+      const price = document.createElement('p');
+      price.className = 'listing-price';
+      price.textContent = 'Free download';
+
+      const details = document.createElement('p');
+      details.className = 'listing-meta';
+      details.textContent = book.description || 'No description';
+      body.append(top, price, details);
+
       const actions = document.createElement('div');
       actions.className = 'listing-actions';
       const link = document.createElement('a');
@@ -823,6 +838,7 @@ async function loadAdminBooks() {
         try {
           const { error: storageError } = await supabase.storage.from('ministry-free-books').remove([book.file_path]);
           if (storageError) throw storageError;
+          if (book.cover_path) await supabase.storage.from('ministry-covers').remove([book.cover_path]);
           const { error } = await supabase.from('ministry_free_books').delete().eq('id', book.id).select('id').single();
           if (error) throw error;
           await loadAdminBooks();
@@ -833,12 +849,12 @@ async function loadAdminBooks() {
         }
       });
       actions.append(link, remove);
-      body.append(title, description, actions);
+      body.append(actions);
       card.append(body);
       container.append(card);
     });
   } catch {
-    container.textContent = 'Could not load ebooks. Please try again.';
+    container.replaceChildren(note('Could not load ebooks. Please try again.'));
   }
 }
 
@@ -858,22 +874,51 @@ document.querySelectorAll('[data-books-view]').forEach(btn => {
   btn.addEventListener('click', () => setBooksView(btn.dataset.booksView));
 });
 
+const bookCoverInput = $('#book-cover-file');
+function resetBookCoverPreview() {
+  const img = $('#book-cover-preview');
+  if (img.src && img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
+  img.removeAttribute('src');
+  img.hidden = true;
+  $('#book-cover-empty').hidden = false;
+}
+if (bookCoverInput) bookCoverInput.addEventListener('change', event => {
+  const file = event.target.files[0];
+  if (!file) { resetBookCoverPreview(); return; }
+  if (!COVER_TYPES.includes(file.type) || file.size === 0 || file.size > 5 * 1024 * 1024) {
+    message('Choose a JPG, PNG or WebP cover no larger than 5 MB.', true);
+    event.target.value = '';
+    resetBookCoverPreview();
+    return;
+  }
+  const img = $('#book-cover-preview');
+  img.src = URL.createObjectURL(file);
+  img.hidden = false;
+  $('#book-cover-empty').hidden = true;
+});
+
 $('#book-form').addEventListener('submit', async event => {
   event.preventDefault();
   const title = $('#book-title').value.trim();
   const description = $('#book-description').value.trim();
   const file = $('#book-file').files[0];
+  const coverFile = bookCoverInput.files[0] || null;
   if (!title || !file) { message('Enter a title and choose an ebook.', true); return; }
   const ext = file.name.toLowerCase().endsWith('.pdf') ? 'pdf' : file.name.toLowerCase().endsWith('.epub') ? 'epub' : '';
   if (!ext || file.size > 20 * 1024 * 1024 || file.size === 0) {
     message('Choose a non-empty PDF or EPUB no larger than 20 MB.', true);
     return;
   }
-  const button = event.currentTarget.querySelector('button');
+  if (coverFile && (!COVER_TYPES.includes(coverFile.type) || coverFile.size > 5 * 1024 * 1024)) {
+    message('Choose a JPG, PNG or WebP cover no larger than 5 MB.', true);
+    return;
+  }
+  const button = event.currentTarget.querySelector('button[type=submit]');
   button.disabled = true;
   message('Uploading ebook…');
   const path = `${crypto.randomUUID()}.${ext}`;
   let uploaded = false;
+  let coverPath = '';
   try {
     const { error: uploadError } = await supabase.storage.from('ministry-free-books').upload(path, file, {
       contentType: ext === 'pdf' ? 'application/pdf' : 'application/epub+zip',
@@ -881,21 +926,17 @@ $('#book-form').addEventListener('submit', async event => {
     });
     if (uploadError) throw uploadError;
     uploaded = true;
-    const { error } = await supabase.from('ministry_free_books').insert({ title, description, file_path: path });
+    if (coverFile) coverPath = await uploadCover(coverFile);
+    const { error } = await supabase.from('ministry_free_books').insert({ title, description, file_path: path, cover_path: coverPath });
     if (error) throw error;
-    uploaded = false;
     event.currentTarget.reset();
+    resetBookCoverPreview();
     await loadAdminBooks();
     message('Ebook uploaded and available to download.');
-  } catch {
-    if (uploaded) {
-      const { error } = await supabase.storage.from('ministry-free-books').remove([path]);
-      message(error
-        ? 'The book could not be listed and its public file could not be removed. Contact the administrator.'
-        : 'Could not publish the ebook; the uploaded file was removed. Please try again.', true);
-    } else {
-      message('Could not upload the ebook. Please try again.', true);
-    }
+  } catch (err) {
+    if (uploaded) await supabase.storage.from('ministry-free-books').remove([path]);
+    if (coverPath) await supabase.storage.from('ministry-covers').remove([coverPath]);
+    message(`Could not upload the ebook${err && err.message ? ` (${err.message})` : ''}. Please try again.`, true);
   } finally {
     button.disabled = false;
   }

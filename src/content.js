@@ -430,6 +430,24 @@ if (videoList) {
   });
 }
 
+/* One layout for every book card (free and paid) so the library looks consistent. */
+function buildBookCard({ eyebrow, title, author, description, cover, price, extraClass = '' }) {
+  const card = create('article', `book-card ${extraClass}`.trim(), '');
+  const coverSrc = coverUrl(cover);
+  if (coverSrc) {
+    const img = create('img', 'book-cover', '');
+    img.src = coverSrc;
+    img.alt = `Cover of ${title}`;
+    img.loading = 'lazy';
+    card.append(img);
+  }
+  card.append(create('span', 'book-icon', '✦'), create('p', 'eyebrow', eyebrow), create('h3', '', title));
+  if (author) card.append(create('p', 'book-author', `by ${author}`));
+  if (description) card.append(create('p', '', description));
+  card.append(create('p', 'book-price', price));
+  return card;
+}
+
 /* ============================================================
    Free ebooks
    ============================================================ */
@@ -439,7 +457,7 @@ if (freeBooks) {
     freeBooks.replaceChildren();
     freeBooks.append(create('div', 'book-empty', 'The ebook library is being prepared. Please check back soon.'));
   } else {
-    supabase.from('ministry_free_books').select('title,description,file_path').order('created_at', { ascending: false })
+    supabase.from('ministry_free_books').select('title,description,file_path,cover_path').order('created_at', { ascending: false })
       .then(({ data, error }) => {
         if (error) throw error;
         freeBooks.replaceChildren();
@@ -448,9 +466,7 @@ if (freeBooks) {
           return;
         }
         data.forEach(book => {
-          const card = create('article', 'book-card', '');
-          card.append(create('span', 'book-icon', '✦'), create('p', 'eyebrow', 'FREE EBOOK'), create('h3', '', book.title));
-          if (book.description) card.append(create('p', '', book.description));
+          const card = buildBookCard({ eyebrow: 'FREE EBOOK', title: book.title, description: book.description, cover: book.cover_path, price: 'Free download' });
           const link = create('a', 'button book-download', 'Download ebook ↓');
           link.href = supabase.storage.from('ministry-free-books').getPublicUrl(book.file_path, { download: true }).data.publicUrl;
           link.setAttribute('download', '');
@@ -512,23 +528,15 @@ async function loadPaidBooks() {
 }
 
 function renderPaidBook(book) {
-  const card = create('article', 'book-card paid-book', '');
-  const cover = coverUrl(book.cover_path);
-  if (cover) {
-    const img = create('img', 'book-cover', '');
-    img.src = cover;
-    img.alt = `Cover of ${book.title}`;
-    img.loading = 'lazy';
-    card.append(img);
-  }
-  card.append(
-    create('span', 'book-icon', '✦'),
-    create('p', 'eyebrow', 'PAID BOOK'),
-    create('h3', '', book.title)
-  );
-  if (book.author) card.append(create('p', 'book-author', `by ${book.author}`));
-  if (book.description) card.append(create('p', '', book.description));
-  card.append(create('p', 'book-price', formatPrice(book.price_kobo, book.currency)));
+  const card = buildBookCard({
+    eyebrow: 'PAID BOOK',
+    title: book.title,
+    author: book.author,
+    description: book.description,
+    cover: book.cover_path,
+    price: formatPrice(book.price_kobo, book.currency),
+    extraClass: 'paid-book'
+  });
 
   const form = document.createElement('form');
   form.className = 'book-buy-form';
@@ -541,7 +549,7 @@ function renderPaidBook(book) {
   const buy = document.createElement('button');
   buy.type = 'submit';
   buy.className = 'button book-download';
-  buy.textContent = `Buy — ${formatPrice(book.price_kobo, book.currency)}`;
+  buy.textContent = 'Buy now';
   form.append(emailInput, buy);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -561,7 +569,7 @@ function renderPaidBook(book) {
       window.location.href = out.authorization_url;
     } catch (err) {
       buy.disabled = false;
-      buy.textContent = `Buy — ${formatPrice(book.price_kobo, book.currency)}`;
+      buy.textContent = 'Buy now';
       window.alert('Sorry, we could not start checkout. Please try again in a moment.');
     }
   });
