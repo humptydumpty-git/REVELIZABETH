@@ -466,6 +466,173 @@ if (freeBooks) {
 }
 
 /* ============================================================
+   Paid books — Paystack checkout with verified, watermarked download
+   ============================================================ */
+const paidBooks = $('#paid-books');
+if (paidBooks) {
+  loadPaidBooks();
+  handlePaidReturn();
+}
+
+function bookStoreUrl() {
+  const base = (window.MINISTRY_SUPABASE && window.MINISTRY_SUPABASE.url || '').replace(/\/$/, '');
+  return `${base}/functions/v1/book-store`;
+}
+
+function formatPrice(kobo, currency) {
+  const major = (kobo || 0) / 100;
+  try {
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(major);
+  } catch {
+    return `${currency} ${major.toFixed(2)}`;
+  }
+}
+
+async function loadPaidBooks() {
+  if (!configured) {
+    paidBooks.replaceChildren(create('div', 'book-empty', 'The book store is being prepared. Please check back soon.'));
+    return;
+  }
+  const { data, error } = await supabase
+    .from('ministry_paid_books')
+    .select('id,title,author,description,price_kobo,currency,cover_path,amazon_url')
+    .eq('is_active', true)
+    .order('sort_order', { ascending: true })
+    .order('created_at', { ascending: false });
+  if (error) {
+    paidBooks.replaceChildren(create('div', 'book-empty', 'The book store is temporarily unavailable. Please check back later.'));
+    return;
+  }
+  paidBooks.replaceChildren();
+  if (!data || !data.length) {
+    paidBooks.append(create('div', 'book-empty', 'New published books will appear here soon.'));
+    return;
+  }
+  data.forEach(renderPaidBook);
+}
+
+function renderPaidBook(book) {
+  const card = create('article', 'book-card paid-book', '');
+  card.append(
+    create('span', 'book-icon', '✦'),
+    create('p', 'eyebrow', 'PAID BOOK'),
+    create('h3', '', book.title)
+  );
+  if (book.author) card.append(create('p', 'book-author', `by ${book.author}`));
+  if (book.description) card.append(create('p', '', book.description));
+  card.append(create('p', 'book-price', formatPrice(book.price_kobo, book.currency)));
+
+  const form = document.createElement('form');
+  form.className = 'book-buy-form';
+  const emailInput = document.createElement('input');
+  emailInput.type = 'email';
+  emailInput.required = true;
+  emailInput.placeholder = 'Your email (for your receipt)';
+  emailInput.className = 'book-email';
+  emailInput.setAttribute('aria-label', 'Email address for purchase');
+  const buy = document.createElement('button');
+  buy.type = 'submit';
+  buy.className = 'button book-download';
+  buy.textContent = `Buy — ${formatPrice(book.price_kobo, book.currency)}`;
+  form.append(emailInput, buy);
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const email = emailInput.value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { emailInput.focus(); return; }
+    buy.disabled = true;
+    buy.textContent = 'Redirecting to Paystack…';
+    try {
+      const res = await fetch(bookStoreUrl(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'create-order', book_id: book.id, email, name: '' })
+      });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok || !out.ok || !out.authorization_url) throw new Error(out.error || 'checkout-failed');
+      sessionStorage.setItem('ministry_last_book_ref', out.reference);
+      window.location.href = out.authorization_url;
+    } catch (err) {
+      buy.disabled = false;
+      buy.textContent = `Buy — ${formatPrice(book.price_kobo, book.currency)}`;
+      window.alert('Sorry, we could not start checkout. Please try again in a moment.');
+    }
+  });
+  card.append(form);
+
+  if (book.amazon_url) {
+    const amazon = create('a', 'button ghost book-amazon', 'Also on Amazon ↗');
+    amazon.href = book.amazon_url;
+    amazon.target = '_blank';
+    amazon.rel = 'noopener';
+    card.append(amazon);
+  }
+  paidBooks.append(card);
+}
+
+function handlePaidReturn() {
+  const params = new URLSearchParams(window.location.search);
+  const reference = params.get('paid');
+  const receipt = $('#book-receipt');
+  if (!reference || !receipt) return;
+  receipt.hidden = false;
+  receipt.replaceChildren(create('p', 'book-empty', 'Confirming your payment…'));
+  const clean = new URL(window.location.href);
+  clean.searchParams.delete('paid');
+  history.replaceState(null, '', clean.pathname + clean.search + clean.hash);
+  verifyAndShow(reference, receipt, false);
+}
+
+async function verifyAndShow(reference, receipt, isRetry) {
+  try {
+    const res = await fetch(bookStoreUrl(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'verify', reference })
+    });
+    const out = await res.json().catch(() => ({}));
+    if (out.status === 'paid' && out.downloadUrl) {
+      receipt.replaceChildren();
+      receipt.append(
+        create('h3', '', 'Thank you — your book is ready'),
+        create('p', '', 'This download link is personal and watermarked with your email. Save it somewhere safe; it works a limited number of times.'),
+        (() => {
+          const btn = create('a', 'button book-download', 'Download your book ↓');
+          btn.href = out.downloadUrl;
+          btn.setAttribute('download', '');
+          return btn;
+        })()
+      );
+      receipt.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    if (out.status === 'pending' && !isRetry) {
+      receipt.replaceChildren(create('p', 'book-empty', 'Payment is still confirming with the bank. We’ll keep checking — please keep this page open.'));
+      let tries = 0;
+      const tick = setInterval(async () => {
+        tries += 1;
+        const r2 = await fetch(bookStoreUrl(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'verify', reference })
+        });
+        const o2 = await r2.json().catch(() => ({}));
+        if (o2.status === 'paid' && o2.downloadUrl) {
+          clearInterval(tick);
+          verifyAndShow(reference, receipt, true);
+        } else if (tries >= 10) {
+          clearInterval(tick);
+          receipt.replaceChildren(create('p', 'book-empty', `We’re still waiting for confirmation. Keep this page open, or email the ministry with your reference: ${reference}`));
+        }
+      }, 4000);
+      return;
+    }
+    receipt.replaceChildren(create('p', 'book-empty', `We could not confirm this payment yet. If you were charged, email the ministry with reference: ${reference}`));
+  } catch {
+    receipt.replaceChildren(create('p', 'book-empty', `We could not reach the server. Please refresh shortly, or email the ministry with reference: ${reference}`));
+  }
+}
+
+/* ============================================================
    Testimonies
    ============================================================ */
 const testimonyList = $('#testimony-list');

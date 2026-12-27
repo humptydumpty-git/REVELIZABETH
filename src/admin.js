@@ -298,7 +298,7 @@ $('#signout').addEventListener('click', async () => {
   articles = [];
   videos = [];
   resetEditor();
-  ['testimonies', 'books', 'videos', 'messages'].forEach(name => {
+  ['testimonies', 'books', 'videos', 'messages', 'paidbooks', 'orders'].forEach(name => {
     const container = $(`#admin-${name}`);
     if (container) container.replaceChildren();
   });
@@ -311,7 +311,7 @@ $('#signout').addEventListener('click', async () => {
 });
 
 /* ---------- tabs ---------- */
-const TABS = ['articles', 'studies', 'teachings', 'videos', 'testimonies', 'books', 'messages'];
+const TABS = ['articles', 'studies', 'teachings', 'videos', 'testimonies', 'books', 'messages', 'orders'];
 function selectTab(which, force = false) {
   if (!force && which !== 'articles' && which !== 'studies' && !canDiscard()) return;
   TABS.forEach(name => {
@@ -337,9 +337,10 @@ function selectTab(which, force = false) {
   }
   message('');
   if (which === 'testimonies') loadAdminTestimonies();
-  if (which === 'books') loadAdminBooks();
+  if (which === 'books') { loadAdminBooks(); loadAdminPaidBooks(); }
   if (which === 'videos') { loadAdminVideos(); $('#video-form') && ($('#video-form').hidden = false); }
   if (which === 'messages') loadAdminMessages();
+  if (which === 'orders') loadAdminOrders();
 }
 TABS.forEach(name => {
   const tab = $(`#${name}-tab`);
@@ -347,6 +348,7 @@ TABS.forEach(name => {
 });
 $('#refresh-testimonies').addEventListener('click', () => loadAdminTestimonies());
 $('#refresh-messages').addEventListener('click', () => loadAdminMessages());
+$('#refresh-orders').addEventListener('click', () => loadAdminOrders());
 
 /* ---------- article editor events ---------- */
 newButton.addEventListener('click', () => openEditor());
@@ -869,6 +871,145 @@ $('#book-form').addEventListener('submit', async event => {
     button.disabled = false;
   }
 });
+
+/* ---------- paid books (Paystack) ---------- */
+const pbForm = $('#paidbook-form');
+if (pbForm) pbForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const title = $('#pb-title').value.trim();
+  const author = $('#pb-author').value.trim();
+  const description = $('#pb-desc').value.trim();
+  const price = parseInt($('#pb-price').value, 10);
+  const currency = $('#pb-currency').value;
+  const amazon = $('#pb-amazon').value.trim();
+  const cover = $('#pb-cover').value.trim();
+  const active = $('#pb-active').checked;
+  const file = $('#pb-file').files[0];
+  if (!title || !file || !(price >= 0)) { message('Enter a title, price and file.', true); return; }
+  const ext = file.name.toLowerCase().endsWith('.pdf') ? 'pdf' : file.name.toLowerCase().endsWith('.epub') ? 'epub' : '';
+  if (!ext || file.size > 100 * 1024 * 1024 || file.size === 0) {
+    message('Choose a non-empty PDF or EPUB up to 100 MB.', true);
+    return;
+  }
+  const button = event.currentTarget.querySelector('button');
+  button.disabled = true;
+  message('Uploading paid book…');
+  const path = `${crypto.randomUUID()}.${ext}`;
+  let uploaded = false;
+  try {
+    const { error: upErr } = await supabase.storage.from('ministry-paid-books').upload(path, file, {
+      contentType: ext === 'pdf' ? 'application/pdf' : 'application/epub+zip',
+      upsert: false
+    });
+    if (upErr) throw upErr;
+    uploaded = true;
+    const { error } = await supabase.from('ministry_paid_books').insert({
+      title, author, description, price_kobo: price, currency, file_path: path, amazon_url: amazon, cover_path: cover, is_active: active
+    });
+    if (error) throw error;
+    pbForm.reset();
+    await loadAdminPaidBooks();
+    message('Paid book added to the store.');
+  } catch {
+    if (uploaded) await supabase.storage.from('ministry-paid-books').remove([path]);
+    message('Could not add the paid book. Please try again.', true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+async function loadAdminPaidBooks() {
+  const container = $('#admin-paidbooks');
+  if (!container) return;
+  container.textContent = 'Loading paid books…';
+  try {
+    const { data, error } = await supabase.from('ministry_paid_books').select('*').order('created_at', { ascending: false });
+    if (error) throw error;
+    container.replaceChildren();
+    if (!data.length) { container.textContent = 'No paid books yet.'; return; }
+    data.forEach((book) => {
+      const card = document.createElement('article');
+      card.className = 'moderation-card';
+      const title = document.createElement('strong');
+      title.textContent = book.title + (book.is_active ? '' : ' (hidden)');
+      const meta = document.createElement('p');
+      meta.textContent = `${book.currency} ${(book.price_kobo / 100).toFixed(2)} • ${book.file_path}`;
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'secondary-button';
+      toggle.textContent = book.is_active ? 'Hide' : 'Show';
+      toggle.addEventListener('click', async () => {
+        try {
+          const { error } = await supabase.from('ministry_paid_books').update({ is_active: !book.is_active }).eq('id', book.id);
+          if (error) throw error;
+          await loadAdminPaidBooks();
+        } catch { message('Could not update the book.', true); }
+      });
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'delete-button';
+      remove.textContent = 'Delete';
+      remove.addEventListener('click', async () => {
+        if (!window.confirm('Delete this paid book and its file? Orders are kept for records.')) return;
+        remove.disabled = true;
+        try {
+          const { error: serr } = await supabase.storage.from('ministry-paid-books').remove([book.file_path]);
+          if (serr) throw serr;
+          const { error } = await supabase.from('ministry_paid_books').delete().eq('id', book.id);
+          if (error) throw error;
+          await loadAdminPaidBooks();
+          message('Paid book deleted.');
+        } catch { message('Could not delete the book.', true); remove.disabled = false; }
+      });
+      const actions = document.createElement('div');
+      actions.className = 'moderation-actions';
+      actions.append(toggle, remove);
+      card.append(title, meta, actions);
+      container.append(card);
+    });
+  } catch {
+    container.textContent = 'Could not load paid books.';
+  }
+}
+
+async function loadAdminOrders() {
+  const container = $('#admin-orders');
+  if (!container) return;
+  container.textContent = 'Loading orders…';
+  try {
+    const { data, error } = await supabase
+      .from('ministry_book_orders')
+      .select('reference,payer_email,amount_kobo,currency,status,paid_at,download_count,max_downloads,created_at,ministry_paid_books(title)')
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (error) throw error;
+    container.replaceChildren();
+    if (!data.length) { container.textContent = 'No orders yet.'; return; }
+    const table = document.createElement('table');
+    table.className = 'orders-table';
+    table.innerHTML = '<thead><tr><th>Book</th><th>Email</th><th>Amount</th><th>Status</th><th>Paid</th><th>Downloads</th><th>Reference</th></tr></thead>';
+    const tb = document.createElement('tbody');
+    data.forEach((o) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = '<td></td><td></td><td></td><td></td><td></td><td></td><td></td>';
+      const bookTitle = (o.ministry_paid_books && o.ministry_paid_books.title) || '—';
+      tr.children[0].textContent = bookTitle;
+      tr.children[1].textContent = o.payer_email;
+      tr.children[2].textContent = `${o.currency} ${(o.amount_kobo / 100).toFixed(2)}`;
+      tr.children[3].textContent = o.status;
+      tr.children[4].textContent = o.paid_at ? new Date(o.paid_at).toLocaleString() : '—';
+      tr.children[5].textContent = `${o.download_count}/${o.max_downloads}`;
+      tr.children[6].textContent = o.reference;
+      if (o.status !== 'paid') tr.classList.add('order-unpaid');
+      tb.append(tr);
+    });
+    table.append(tb);
+    container.append(table);
+  } catch {
+    container.textContent = 'Could not load orders.';
+  }
+}
+
 const FORMATS = {
   article: ['Abstract','Introduction','Body','Conclusions','Keywords','References'],
   study: ['Introduction','Body','Conclusion'],

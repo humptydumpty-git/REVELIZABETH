@@ -90,6 +90,7 @@
 <button type="button" id="testimonies-tab" aria-pressed="false" aria-controls="testimonies-workspace">Testimonies</button>
 <button type="button" id="books-tab" aria-pressed="false" aria-controls="books-workspace">Books</button>
 <button type="button" id="messages-tab" aria-pressed="false" aria-controls="messages-workspace">Messages</button>
+<button type="button" id="orders-tab" aria-pressed="false" aria-controls="orders-workspace">Orders</button>
 </div>
 
 <p id="feedback" role="status" aria-live="polite"></p>
@@ -216,6 +217,33 @@
 </form>
 <h2 style="margin-top:40px;font-size:24px">Uploaded ebooks</h2>
 <div id="admin-books" class="moderation-grid"></div>
+
+<h2 style="margin-top:40px;font-size:24px">Paid books (Paystack)</h2>
+<p>Upload a PDF or EPUB for sale. The file is stored privately and released only after a verified payment. Price is in the currency’s minor unit (e.g. <code>5000</code> = GHS 50.00).</p>
+<form id="paidbook-form">
+<label for="pb-title">Book title</label>
+<input id="pb-title" type="text" maxlength="200" required>
+<label for="pb-author">Author <span style="font-weight:400;color:#8a8a8a">— optional</span></label>
+<input id="pb-author" type="text" maxlength="120">
+<label for="pb-desc">Short description</label>
+<textarea id="pb-desc" rows="3" maxlength="500"></textarea>
+<label for="pb-price">Price (minor units, e.g. 5000 for GHS 50)</label>
+<input id="pb-price" type="number" min="0" step="1" required>
+<label for="pb-currency">Currency</label>
+<select id="pb-currency">
+<option value="GHS">GHS</option><option value="NGN">NGN</option><option value="USD">USD</option><option value="KES">KES</option><option value="ZAR">ZAR</option><option value="GBP">GBP</option><option value="EUR">EUR</option>
+</select>
+<label for="pb-file">Book file (PDF or EPUB, max 100 MB)</label>
+<input id="pb-file" type="file" accept="application/pdf,application/epub+zip" required>
+<label for="pb-amazon">Amazon URL <span style="font-weight:400;color:#8a8a8a">— optional</span></label>
+<input id="pb-amazon" type="url">
+<label for="pb-cover">Cover image path in ministry-covers <span style="font-weight:400;color:#8a8a8a">— optional</span></label>
+<input id="pb-cover" type="text" placeholder="e.g. covers/my-book.jpg">
+<label class="checkbox"><input id="pb-active" type="checkbox" checked> Visible in store</label>
+<div class="editor-actions"><button type="submit" class="studio-button">Add paid book <span>↗</span></button></div>
+</form>
+<h2 style="margin-top:40px;font-size:24px">Published paid books</h2>
+<div id="admin-paidbooks" class="moderation-grid"></div>
 </section>
 
 <section id="messages-workspace" class="workspace-panel" hidden>
@@ -223,6 +251,13 @@
 <p>Messages sent through the website contact form arrive here privately. Reply by email, mark handled, or delete.</p>
 <button type="button" id="refresh-messages" class="secondary-button">Refresh inbox</button>
 <div id="admin-messages" class="moderation-grid"></div>
+</section>
+
+<section id="orders-workspace" class="workspace-panel" hidden>
+<h2>Book orders &amp; downloads</h2>
+<p>Every paid download is recorded here, so you can always confirm a book was truly paid for. The download link only ever works after Paystack verifies the payment. Refresh to see the latest.</p>
+<button type="button" id="refresh-orders" class="secondary-button">Refresh orders</button>
+<div id="admin-orders" class="moderation-grid"></div>
 </section>
 </section>
 
