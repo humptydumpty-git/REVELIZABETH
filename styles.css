@@ -866,3 +866,6 @@ dialog::backdrop{background:rgba(15,3,38,.72)}
 .donate-banner.is-error{background:#fdf1f2;border-color:#f0c4c9;color:#8a1b2b}
 .donation-summary{font-size:14px;font-weight:700;color:#1d1d1d;margin:18px 0 6px}
 .orders-wrap{overflow-x:auto}
+
+.donate-or{font-size:13px;color:#6b6b6b;text-align:center;margin:18px 0 10px}
+.donate-page{width:100%;justify-content:center}
