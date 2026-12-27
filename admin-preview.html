@@ -254,7 +254,7 @@
 <span id="pb-cover-empty" class="cover-empty">No cover</span>
 </div>
 <input id="pb-cover-file" class="file-input" type="file" accept="image/jpeg,image/png,image/webp">
-<small class="hint">JPG, PNG or WebP, up to 5 MB. Portrait covers look best.</small>
+<small class="hint">JPG, PNG or WebP, up to 5 MB. Tall (portrait) covers look best.</small>
 </div>
 <div class="field">
 <label for="pb-amazon">Amazon URL <span class="opt">optional</span></label>
@@ -279,7 +279,7 @@
 <form id="book-form" class="admin-card">
 <div class="admin-card-head">
 <strong>Upload a free ebook</strong>
-<span>Anyone can download it from the Books page. PDF or EPUB, up to 20 MB.</span>
+<span>Anyone can download it from the Books page. Uses the same card design as paid books.</span>
 </div>
 <div class="admin-form-grid">
 <div class="field field-wide">
@@ -290,9 +290,19 @@
 <label for="book-description">Short description</label>
 <textarea id="book-description" rows="3" maxlength="500"></textarea>
 </div>
-<div class="field field-wide">
+<div class="field">
 <label for="book-file">Ebook file</label>
 <input id="book-file" class="file-input" type="file" accept="application/pdf,application/epub+zip" required>
+<small class="hint">PDF or EPUB, up to 20 MB.</small>
+</div>
+<div class="field">
+<label for="book-cover-file">Cover image <span class="opt">optional</span></label>
+<div class="cover-picker">
+<img id="book-cover-preview" alt="" hidden>
+<span id="book-cover-empty" class="cover-empty">No cover</span>
+</div>
+<input id="book-cover-file" class="file-input" type="file" accept="image/jpeg,image/png,image/webp">
+<small class="hint">JPG, PNG or WebP, up to 5 MB. Tall (portrait) covers look best.</small>
 </div>
 </div>
 <div class="admin-card-foot">

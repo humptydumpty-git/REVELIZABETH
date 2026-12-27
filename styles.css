@@ -748,8 +748,6 @@ dialog::backdrop{background:rgba(15,3,38,.72)}
 @media(max-width:720px){.rich-field{min-height:140px}.writing-toolbar{gap:4px}.format-tool{min-height:40px}}
 
 /* ---------- Paid books storefront ---------- */
-.paid-book .book-price{font-weight:700;margin:.2rem 0 .6rem;color:var(--black-deep);font-size:16px}
-.paid-book .book-author{font-style:italic;color:var(--muted);margin-bottom:.3rem}
 .book-buy-form{display:flex;flex-direction:column;gap:.5rem;margin:.7rem 0 .2rem}
 .book-email{padding:.6rem .8rem;border:1px solid var(--lh);border-radius:8px;font:inherit;min-height:44px}
 .book-email:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
@@ -827,7 +825,6 @@ dialog::backdrop{background:rgba(15,3,38,.72)}
 .status-live{background:#f2fbf5;color:#1f7a4a;border-color:#bfe3cf}
 .status-hidden{background:#f4f2ed;color:#7a7a7a;border-color:#e0dbcf}
 .listing-empty{grid-column:1/-1;border:1px dashed #d8d1c1;background:#fbfaf7;color:var(--muted);padding:34px;text-align:center;margin:0;font-size:14px;border-radius:10px}
-.book-cover{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;margin:0 0 18px;background:#f4f1ea}
 @media(max-width:640px){
   .segmented{display:flex;width:100%}
   .segmented button{flex:1;padding:10px 8px}
@@ -837,3 +834,11 @@ dialog::backdrop{background:rgba(15,3,38,.72)}
   .store-view .admin-card-foot .studio-button{width:100%;justify-content:center}
   .store-view .price-input{grid-template-columns:96px 1fr}
 }
+
+/* ---------- Book cards (public): one layout for free and paid ---------- */
+.book-card .book-cover{display:block;width:calc(100% + 56px);max-width:none;aspect-ratio:4/5;object-fit:cover;margin:-28px -28px 24px;background:#f4f1ea}
+.book-card .book-author{font-style:italic;color:var(--muted);margin:0 0 6px;font-size:14.5px}
+.book-card .book-price{font-size:14px;font-weight:700;letter-spacing:.04em;color:var(--gold-deep);margin:10px 0 0;text-transform:uppercase}
+.book-buy-form .book-email{border-radius:2px;min-height:48px;padding:0 14px;font-size:15px;border:1px solid #d9d2c3;background:#fbfaf7}
+.book-buy-form .button{margin-top:6px}
+@media(max-width:640px){.book-card .book-cover{width:calc(100% + 40px);margin:-22px -20px 20px}}
