@@ -183,9 +183,15 @@ Deno.serve(async (request: Request) => {
       .single();
     if (bookError || !book || !book.is_active) return json({ error: 'book-unavailable' }, 404, origin);
 
+    // The reference is required (NOT NULL, unique), so generate the order id and
+    // reference before inserting rather than inserting first and updating after.
+    const orderId = crypto.randomUUID();
+    const reference = `bk_${orderId}`;
     const { data: order, error: orderError } = await admin
       .from('ministry_book_orders')
       .insert({
+        id: orderId,
+        reference,
         book_id: book.id,
         payer_email: email,
         payer_name: name,
@@ -195,10 +201,10 @@ Deno.serve(async (request: Request) => {
       })
       .select('id')
       .single();
-    if (orderError || !order) return json({ error: 'order-failed' }, 500, origin);
-
-    const reference = `bk_${order.id}`;
-    await admin.from('ministry_book_orders').update({ reference }).eq('id', order.id);
+    if (orderError || !order) {
+      console.error('order insert failed', orderError);
+      return json({ error: 'order-failed' }, 500, origin);
+    }
 
     // Build the return URL from the caller's origin so it works on both the
     // preview and production domains; SITE_URL is only a fallback.

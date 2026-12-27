@@ -513,6 +513,14 @@ async function loadPaidBooks() {
 
 function renderPaidBook(book) {
   const card = create('article', 'book-card paid-book', '');
+  const cover = coverUrl(book.cover_path);
+  if (cover) {
+    const img = create('img', 'book-cover', '');
+    img.src = cover;
+    img.alt = `Cover of ${book.title}`;
+    img.loading = 'lazy';
+    card.append(img);
+  }
   card.append(
     create('span', 'book-icon', '✦'),
     create('p', 'eyebrow', 'PAID BOOK'),

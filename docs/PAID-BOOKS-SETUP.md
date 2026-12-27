@@ -72,7 +72,7 @@ Paystack, change `book-store` to verify with that value instead.)
 
 ## 5. Add a paid book (Editor Studio → Books tab)
 
-Fill in title, author, description, **price in minor units** (e.g. `5000` = GHS 50.00),
+Fill in title, author, description, **price in cedis** (e.g. `30` or `30.50`; the editor converts it to pesewas for Paystack), an optional cover image,
 currency, the PDF/EPUB file, and optionally an Amazon URL. Toggle "Visible in store".
 
 ## Notes & limits
