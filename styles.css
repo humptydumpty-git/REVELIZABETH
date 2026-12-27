@@ -746,3 +746,21 @@ dialog::backdrop{background:rgba(15,3,38,.72)}
 #preview-dialog .dialog-body{font-size:17px;line-height:1.8;max-height:none}
 #preview-dialog .dialog-body h3{font-size:23px;margin:1.5em 0 .5em}
 @media(max-width:720px){.rich-field{min-height:140px}.writing-toolbar{gap:4px}.format-tool{min-height:40px}}
+
+/* ---------- Paid books storefront ---------- */
+.paid-book .book-price{font-weight:700;margin:.2rem 0 .6rem;color:var(--black-deep);font-size:16px}
+.paid-book .book-author{font-style:italic;color:var(--muted);margin-bottom:.3rem}
+.book-buy-form{display:flex;flex-direction:column;gap:.5rem;margin:.7rem 0 .2rem}
+.book-email{padding:.6rem .8rem;border:1px solid var(--lh);border-radius:8px;font:inherit;min-height:44px}
+.book-email:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.book-amazon{margin-top:.4rem;text-align:center}
+.book-receipt{margin-top:1.8rem;padding:1.4rem 1.6rem;background:var(--tint-light);border:1px solid var(--gold);border-radius:12px}
+.book-receipt h3{margin:.1rem 0 .5rem;color:var(--black-deep)}
+.book-receipt p{color:var(--muted);margin:0 0 1rem;font-size:14.5px}
+
+/* ---------- Admin orders audit ---------- */
+.orders-table{width:100%;border-collapse:collapse;margin-top:1rem;font-size:14px;background:#fff;border:1px solid var(--lh)}
+.orders-table th,.orders-table td{text-align:left;padding:.55rem .7rem;border-bottom:1px solid var(--lh);vertical-align:top}
+.orders-table th{background:var(--tint-light);font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--gold-deep)}
+.orders-table tr.order-unpaid td{color:#b00020}
+@media(max-width:640px){.orders-table{font-size:12px}.orders-table th,.orders-table td{padding:.4rem .45rem}}
