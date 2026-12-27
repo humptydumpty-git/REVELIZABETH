@@ -279,7 +279,7 @@ function check(name, condition, detail = '') {
   const { document } = window;
   check('studio: login panel visible for signed-out visitor', document.querySelector('#login-panel').hidden === false);
   check('studio: workspace stays hidden', document.querySelector('#workspace').hidden === true);
-  check('studio: seven management tabs', document.querySelectorAll('.studio-tabs button').length === 7);
+  check('studio: eight management tabs (incl. Orders)', document.querySelectorAll('.studio-tabs button').length === 8);
   check('studio: cover upload + type fields exist', Boolean(document.querySelector('#cover-file')) && Boolean(document.querySelector('#content-type')));
   check('studio: simple toolbar and requested format section lists', Boolean(document.querySelector('#format-fields')) && /article: \['Abstract','Introduction','Body','Conclusions','Keywords','References'\]/.test(fs.readFileSync('src/admin.js','utf8')) && /study: \['Introduction','Body','Conclusion'\]/.test(fs.readFileSync('src/admin.js','utf8')) && /teaching: \['Introduction','Body','Conclusion'\]/.test(fs.readFileSync('src/admin.js','utf8')));
   check('studio: new subtitle, date and Word-style toolbar controls', Boolean(document.querySelector('#subtitle-input')) && Boolean(document.querySelector('#date-written')) && /insertUnorderedList/.test(fs.readFileSync('src/admin.js','utf8')));

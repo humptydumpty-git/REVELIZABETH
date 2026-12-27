@@ -921,29 +921,61 @@ if (pbForm) pbForm.addEventListener('submit', async (event) => {
 async function loadAdminPaidBooks() {
   const container = $('#admin-paidbooks');
   if (!container) return;
-  container.textContent = 'Loading paid books…';
+  container.replaceChildren();
+  const loading = document.createElement('p');
+  loading.className = 'listing-empty';
+  loading.textContent = 'Loading paid books…';
+  container.append(loading);
   try {
     const { data, error } = await supabase.from('ministry_paid_books').select('*').order('created_at', { ascending: false });
     if (error) throw error;
     container.replaceChildren();
-    if (!data.length) { container.textContent = 'No paid books yet.'; return; }
+    if (!data.length) {
+      const empty = document.createElement('p');
+      empty.className = 'listing-empty';
+      empty.textContent = 'No paid books yet. Add your first book above.';
+      container.append(empty);
+      return;
+    }
     data.forEach((book) => {
       const card = document.createElement('article');
-      card.className = 'moderation-card';
-      const title = document.createElement('strong');
-      title.textContent = book.title + (book.is_active ? '' : ' (hidden)');
-      const meta = document.createElement('p');
-      meta.textContent = `${book.currency} ${(book.price_kobo / 100).toFixed(2)} • ${book.file_path}`;
+      card.className = 'listing-card';
+
+      const top = document.createElement('div');
+      top.className = 'listing-top';
+      const title = document.createElement('h4');
+      title.className = 'listing-title';
+      title.textContent = book.title;
+      const pill = document.createElement('span');
+      pill.className = 'status-pill ' + (book.is_active ? 'status-live' : 'status-hidden');
+      pill.textContent = book.is_active ? 'Visible' : 'Hidden';
+      top.append(title, pill);
+
+      const price = document.createElement('p');
+      price.className = 'listing-price';
+      price.textContent = `${book.currency} ${(book.price_kobo / 100).toFixed(2)}`;
+
+      const details = document.createElement('p');
+      details.className = 'listing-meta';
+      const ext = (book.file_path.split('.').pop() || '').toUpperCase();
+      const bits = [ext || 'FILE'];
+      if (book.author) bits.push(book.author);
+      if (book.amazon_url) bits.push('Amazon link');
+      details.textContent = bits.join(' · ');
+
+      const actions = document.createElement('div');
+      actions.className = 'listing-actions';
       const toggle = document.createElement('button');
       toggle.type = 'button';
       toggle.className = 'secondary-button';
-      toggle.textContent = book.is_active ? 'Hide' : 'Show';
+      toggle.textContent = book.is_active ? 'Hide from store' : 'Show in store';
       toggle.addEventListener('click', async () => {
+        toggle.disabled = true;
         try {
           const { error } = await supabase.from('ministry_paid_books').update({ is_active: !book.is_active }).eq('id', book.id);
           if (error) throw error;
           await loadAdminPaidBooks();
-        } catch { message('Could not update the book.', true); }
+        } catch { message('Could not update the book.', true); toggle.disabled = false; }
       });
       const remove = document.createElement('button');
       remove.type = 'button';
@@ -961,14 +993,16 @@ async function loadAdminPaidBooks() {
           message('Paid book deleted.');
         } catch { message('Could not delete the book.', true); remove.disabled = false; }
       });
-      const actions = document.createElement('div');
-      actions.className = 'moderation-actions';
       actions.append(toggle, remove);
-      card.append(title, meta, actions);
+      card.append(top, price, details, actions);
       container.append(card);
     });
   } catch {
-    container.textContent = 'Could not load paid books.';
+    container.replaceChildren();
+    const failed = document.createElement('p');
+    failed.className = 'listing-empty';
+    failed.textContent = 'Could not load paid books.';
+    container.append(failed);
   }
 }
 

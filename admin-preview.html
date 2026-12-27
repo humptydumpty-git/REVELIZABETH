@@ -218,32 +218,64 @@
 <h2 style="margin-top:40px;font-size:24px">Uploaded ebooks</h2>
 <div id="admin-books" class="moderation-grid"></div>
 
-<h2 style="margin-top:40px;font-size:24px">Paid books (Paystack)</h2>
-<p>Upload a PDF or EPUB for sale. The file is stored privately and released only after a verified payment. Price is in the currency’s minor unit (e.g. <code>5000</code> = GHS 50.00).</p>
-<form id="paidbook-form">
+<div class="paid-admin">
+<div class="paid-admin-head">
+<h3 class="sub-heading">Paid books</h3>
+<p class="sub-copy">Sell a PDF or EPUB through Paystack. The file is stored privately and released only after a verified payment. Prices are in minor units: <code>5000</code> means GHS 50.00.</p>
+</div>
+
+<form id="paidbook-form" class="admin-card">
+<div class="admin-card-head"><strong>Add a new paid book</strong></div>
+<div class="admin-form-grid">
+<div class="field field-wide">
 <label for="pb-title">Book title</label>
 <input id="pb-title" type="text" maxlength="200" required>
-<label for="pb-author">Author <span style="font-weight:400;color:#8a8a8a">— optional</span></label>
+</div>
+<div class="field">
+<label for="pb-author">Author <span class="opt">optional</span></label>
 <input id="pb-author" type="text" maxlength="120">
-<label for="pb-desc">Short description</label>
-<textarea id="pb-desc" rows="3" maxlength="500"></textarea>
-<label for="pb-price">Price (minor units, e.g. 5000 for GHS 50)</label>
-<input id="pb-price" type="number" min="0" step="1" required>
+</div>
+<div class="field">
 <label for="pb-currency">Currency</label>
 <select id="pb-currency">
 <option value="GHS">GHS</option><option value="NGN">NGN</option><option value="USD">USD</option><option value="KES">KES</option><option value="ZAR">ZAR</option><option value="GBP">GBP</option><option value="EUR">EUR</option>
 </select>
-<label for="pb-file">Book file (PDF or EPUB, max 100 MB)</label>
-<input id="pb-file" type="file" accept="application/pdf,application/epub+zip" required>
-<label for="pb-amazon">Amazon URL <span style="font-weight:400;color:#8a8a8a">— optional</span></label>
+</div>
+<div class="field field-wide">
+<label for="pb-desc">Short description</label>
+<textarea id="pb-desc" rows="3" maxlength="500"></textarea>
+</div>
+<div class="field">
+<label for="pb-price">Price in minor units</label>
+<input id="pb-price" type="number" min="0" step="1" required>
+<small class="hint">For example, 5000 = GHS 50.00</small>
+</div>
+<div class="field">
+<label for="pb-amazon">Amazon URL <span class="opt">optional</span></label>
 <input id="pb-amazon" type="url">
-<label for="pb-cover">Cover image path in ministry-covers <span style="font-weight:400;color:#8a8a8a">— optional</span></label>
+</div>
+<div class="field field-wide">
+<label for="pb-file">Book file</label>
+<input id="pb-file" type="file" accept="application/pdf,application/epub+zip" required>
+<small class="hint">PDF or EPUB, up to 100 MB. Stored privately.</small>
+</div>
+<div class="field field-wide">
+<label for="pb-cover">Cover image path <span class="opt">optional</span></label>
 <input id="pb-cover" type="text" placeholder="e.g. covers/my-book.jpg">
-<label class="checkbox"><input id="pb-active" type="checkbox" checked> Visible in store</label>
-<div class="editor-actions"><button type="submit" class="studio-button">Add paid book <span>↗</span></button></div>
+</div>
+</div>
+<div class="admin-card-foot">
+<label class="toggle-label"><input id="pb-active" type="checkbox" checked> Visible in store</label>
+<button type="submit" class="studio-button">Add paid book <span>↗</span></button>
+</div>
 </form>
-<h2 style="margin-top:40px;font-size:24px">Published paid books</h2>
-<div id="admin-paidbooks" class="moderation-grid"></div>
+
+<div class="paid-list-head">
+<h3 class="sub-heading">Store listings</h3>
+<p class="sub-copy">Hidden books stay in the list but do not appear on the Books page.</p>
+</div>
+<div id="admin-paidbooks" class="listing-grid"></div>
+</div>
 </section>
 
 <section id="messages-workspace" class="workspace-panel" hidden>
