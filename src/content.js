@@ -707,8 +707,8 @@ if (testimonyForm) {
 const giveGrid = $('#give-grid');
 if (giveGrid) {
   const giving = site.giving || {};
+  // Paystack giving is built into the page (see the donation form below), so it is not a link here.
   const sources = {
-    paystack: { url: String(giving.paystackUrl || '').trim(), pending: 'Paystack link coming soon' },
     cashapp: { url: giving.cashAppTag, pending: 'Cash App tag coming soon' },
     paypal: { url: giving.paypalUrl, pending: 'PayPal link coming soon' }
   };
@@ -722,7 +722,7 @@ if (giveGrid) {
     }
     return /^https?:/i.test(value) ? value : `https://${value}`;
   };
-  let anyLive = false;
+  let anyLive = Boolean(document.querySelector('#donate-form'));
   Object.entries(sources).forEach(([key, source]) => {
     const card = document.querySelector(`.give-card[data-give="${key}"]`);
     if (!card) return;
@@ -753,6 +753,114 @@ if (giveGrid) {
   const hint = $('#paystack-hint');
   const paystackCard = document.querySelector('.give-card[data-give="paystack"]');
   if (hint && paystackCard && !paystackCard.classList.contains('is-pending')) hint.hidden = true;
+}
+
+/* ============================================================
+   Donations — the donor chooses any amount; Paystack takes the payment
+   ============================================================ */
+function giveUrl() {
+  const base = (window.MINISTRY_SUPABASE && window.MINISTRY_SUPABASE.url || '').replace(/\/$/, '');
+  return `${base}/functions/v1/give`;
+}
+
+const donateForm = $('#donate-form');
+if (donateForm) {
+  const amountInput = $('#donate-amount');
+  const emailInput = $('#donate-email');
+  const nameInput = $('#donate-name');
+  const feedback = $('#donate-feedback');
+  const submit = $('#donate-submit');
+  const chips = [...donateForm.querySelectorAll('[data-amount]')];
+  const submitLabel = 'Give with Paystack ↗';
+  const showFeedback = (text, isError = true) => {
+    feedback.textContent = text;
+    feedback.className = `donate-feedback ${text ? (isError ? 'is-error' : 'is-ok') : ''}`.trim();
+  };
+  const markChips = () => chips.forEach(c => c.setAttribute('aria-pressed', String(Number(c.dataset.amount) === Number(amountInput.value))));
+
+  chips.forEach(chip => chip.addEventListener('click', () => {
+    amountInput.value = chip.dataset.amount;
+    markChips();
+    amountInput.focus();
+  }));
+  amountInput.addEventListener('input', markChips);
+
+  donateForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const amount = Number(amountInput.value);
+    const email = emailInput.value.trim();
+    const name = nameInput.value.trim();
+    if (!Number.isFinite(amount) || amount < 1 || amount > 100000) {
+      showFeedback('Please enter an amount from GHS 1 to GHS 100,000.');
+      amountInput.focus();
+      return;
+    }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      showFeedback('Please enter a valid email address for your receipt.');
+      emailInput.focus();
+      return;
+    }
+    submit.disabled = true;
+    submit.textContent = 'Opening Paystack…';
+    showFeedback('', false);
+    try {
+      const res = await fetch(giveUrl(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'create', amount, email, name })
+      });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok || !out.ok || !out.authorization_url) throw new Error(out.error || 'checkout-failed');
+      window.location.href = out.authorization_url;
+    } catch (err) {
+      submit.disabled = false;
+      submit.textContent = submitLabel;
+      const reason = err && err.message;
+      showFeedback(reason === 'amount-out-of-range'
+        ? 'Please enter an amount from GHS 1 to GHS 100,000.'
+        : reason === 'invalid-email'
+          ? 'Please enter a valid email address for your receipt.'
+          : 'We could not open Paystack just now. Please try again in a moment.');
+    }
+  });
+
+  handleGiftReturn();
+}
+
+// Donor is back from Paystack: confirm the gift and thank them.
+async function handleGiftReturn() {
+  const reference = new URLSearchParams(window.location.search).get('gift');
+  if (!reference || !donateForm) return;
+  const clean = new URL(window.location.href);
+  clean.searchParams.delete('gift');
+  history.replaceState(null, '', clean.pathname + clean.search + clean.hash);
+
+  const banner = create('div', 'donate-banner', 'Confirming your gift…');
+  donateForm.before(banner);
+  try {
+    const res = await fetch(giveUrl(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'verify', reference })
+    });
+    const out = await res.json().catch(() => ({}));
+    if (out.status === 'paid') {
+      banner.className = 'donate-banner is-ok';
+      const who = out.name ? `, ${out.name}` : '';
+      banner.textContent = `Thank you${who}! Your gift of GHS ${Number(out.amount).toFixed(2)} has been received. God bless you.`;
+    } else if (out.status === 'failed') {
+      banner.className = 'donate-banner is-error';
+      banner.textContent = 'Your payment was not completed. You can try again below.';
+    } else if (out.status === 'pending') {
+      banner.textContent = 'Your gift is still being confirmed. If you were charged, it will be recorded shortly. You can also write to the ministry.';
+    } else {
+      banner.className = 'donate-banner is-error';
+      banner.textContent = 'We could not find that gift. If you were charged, please contact the ministry.';
+    }
+  } catch {
+    banner.className = 'donate-banner is-error';
+    banner.textContent = 'We could not confirm your gift right now. If you were charged, please contact the ministry.';
+  }
 }
 
 /* ============================================================

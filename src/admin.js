@@ -340,7 +340,7 @@ function selectTab(which, force = false) {
   if (which === 'books') { loadAdminBooks(); loadAdminPaidBooks(); }
   if (which === 'videos') { loadAdminVideos(); $('#video-form') && ($('#video-form').hidden = false); }
   if (which === 'messages') loadAdminMessages();
-  if (which === 'orders') loadAdminOrders();
+  if (which === 'orders') { loadAdminOrders(); loadAdminDonations(); }
 }
 TABS.forEach(name => {
   const tab = $(`#${name}-tab`);
@@ -349,6 +349,7 @@ TABS.forEach(name => {
 $('#refresh-testimonies').addEventListener('click', () => loadAdminTestimonies());
 $('#refresh-messages').addEventListener('click', () => loadAdminMessages());
 $('#refresh-orders').addEventListener('click', () => loadAdminOrders());
+$('#refresh-donations').addEventListener('click', () => loadAdminDonations());
 
 /* ---------- article editor events ---------- */
 newButton.addEventListener('click', () => openEditor());
@@ -1166,6 +1167,47 @@ async function loadAdminOrders() {
     container.append(table);
   } catch {
     container.textContent = 'Could not load orders.';
+  }
+}
+
+async function loadAdminDonations() {
+  const container = $('#admin-donations');
+  if (!container) return;
+  container.textContent = 'Loading donations…';
+  try {
+    const { data, error } = await supabase
+      .from('ministry_donations')
+      .select('reference,donor_name,donor_email,amount_kobo,currency,status,paid_at,created_at')
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (error) throw error;
+    container.replaceChildren();
+    if (!data.length) { container.textContent = 'No donations yet.'; return; }
+    const paid = data.filter(d => d.status === 'paid');
+    const total = paid.reduce((sum, d) => sum + d.amount_kobo, 0);
+    const summary = document.createElement('p');
+    summary.className = 'donation-summary';
+    summary.textContent = `${paid.length} paid gift${paid.length === 1 ? '' : 's'} · total ${data[0].currency} ${(total / 100).toFixed(2)}`;
+    const table = document.createElement('table');
+    table.className = 'orders-table';
+    table.innerHTML = '<thead><tr><th>Date</th><th>Donor</th><th>Email</th><th>Amount</th><th>Status</th><th>Reference</th></tr></thead>';
+    const tb = document.createElement('tbody');
+    data.forEach((d) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = '<td></td><td></td><td></td><td></td><td></td><td></td>';
+      tr.children[0].textContent = new Date(d.paid_at || d.created_at).toLocaleString();
+      tr.children[1].textContent = d.donor_name || '—';
+      tr.children[2].textContent = d.donor_email;
+      tr.children[3].textContent = `${d.currency} ${(d.amount_kobo / 100).toFixed(2)}`;
+      tr.children[4].textContent = d.status;
+      tr.children[5].textContent = d.reference;
+      if (d.status !== 'paid') tr.classList.add('order-unpaid');
+      tb.append(tr);
+    });
+    table.append(tb);
+    container.append(summary, table);
+  } catch {
+    container.textContent = 'Could not load donations.';
   }
 }
 

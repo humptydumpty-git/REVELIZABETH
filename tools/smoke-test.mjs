@@ -215,21 +215,21 @@ function check(name, condition, detail = '') {
 {
   const { document } = load('giving.html', { fetchImpl: makeFetch() });
   await wait(100);
-  check('giving: three payment cards marked pending', document.querySelectorAll('.give-card.is-pending').length === 3);
-  check('giving: pending buttons point to contact', [...document.querySelectorAll('.give-card [data-link]')].every(a => a.getAttribute('href') === 'contact.html'));
+  check('giving: paystack donation form present', Boolean(document.querySelector('#donate-form')));
+  check('giving: amount field accepts any number from GHS 1 to 100,000', document.querySelector('#donate-amount').type === 'number' && document.querySelector('#donate-amount').getAttribute('min') === '1' && document.querySelector('#donate-amount').getAttribute('max') === '100000');
+  check('giving: quick amount chips present', document.querySelectorAll('#donate-form [data-amount]').length >= 3);
   check('giving: paystack is the featured method', Boolean(document.querySelector('.give-card--feature[data-give="paystack"]')));
   check('giving: ghs currency stated on paystack card', /GHS/.test(document.querySelector('.give-card--feature').textContent));
-  check('giving: paystack setup hint visible while link missing', document.querySelector('#paystack-hint').hidden === false);
+  check('giving: paystack card not pending (built in)', !document.querySelector('[data-give="paystack"]').classList.contains('is-pending'));
+  check('giving: cashapp + paypal still pending without links', document.querySelectorAll('.give-card.is-pending').length === 2);
 }
 {
   const site = { giving: { paystackUrl: 'https://paystack.shop/pay/ministry', cashAppTag: '$ElizabethOfosu', paypalUrl: 'https://paypal.me/elizabethofosu' } };
   const { document } = load('giving.html', { fetchImpl: makeFetch(), site });
   await wait(100);
-  const hrefs = [...document.querySelectorAll('.give-card [data-link]')].map(a => a.getAttribute('href'));
-  check('giving: live links wired when configured', hrefs[0] === 'https://paystack.shop/pay/ministry' && hrefs[1] === 'https://cash.app/$ElizabethOfosu' && hrefs[2] === 'https://paypal.me/elizabethofosu', hrefs.join(', '));
-  check('giving: no card left pending once links exist', document.querySelectorAll('.give-card.is-pending').length === 0);
-  check('giving: paystack hint hidden once the link is live', document.querySelector('#paystack-hint').hidden === true);
-  check('giving: paystack button is the gold primary', document.querySelector('[data-give="paystack"] [data-link]').classList.contains('button') && !document.querySelector('[data-give="paystack"] [data-link]').classList.contains('ghost'));
+  check('giving: cashapp link wired when configured', document.querySelector('[data-give="cashapp"] [data-link]').getAttribute('href') === 'https://cash.app/$ElizabethOfosu');
+  check('giving: paypal link wired when configured', document.querySelector('[data-give="paypal"] [data-link]').getAttribute('href') === 'https://paypal.me/elizabethofosu');
+  check('giving: paystack form still shown with config', Boolean(document.querySelector('#donate-form')));
   check('giving: cash tag shown', [...document.querySelectorAll('[data-handle]')].some(h => !h.hidden && h.textContent === '$ElizabethOfosu'));
 }
 

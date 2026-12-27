@@ -842,3 +842,27 @@ dialog::backdrop{background:rgba(15,3,38,.72)}
 .book-buy-form .book-email{border-radius:2px;min-height:48px;padding:0 14px;font-size:15px;border:1px solid #d9d2c3;background:#fbfaf7}
 .book-buy-form .button{margin-top:6px}
 @media(max-width:640px){.book-card .book-cover{width:calc(100% + 40px);margin:-22px -20px 20px}}
+
+/* ---------- Donations (Give page) ---------- */
+.donate-form{margin-top:18px;display:flex;flex-direction:column;gap:6px;text-align:left}
+.donate-form label{font-size:13px;font-weight:700;color:#2a2a2a;margin:12px 0 4px}
+.donate-form .opt{font-weight:400;color:#8a8a8a;font-size:12px;margin-left:4px}
+.donate-form input{width:100%;border:1px solid #d9d2c3;background:#fbfaf7;padding:12px 14px;font-size:16px;color:var(--ink);border-radius:2px;min-height:48px}
+.donate-form input:focus{outline:2px solid var(--gold);outline-offset:0;border-color:var(--gold)}
+.donate-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 4px}
+.chip{background:#fff;border:1px solid #d9d2c3;color:#1d1d1d;font-size:13px;font-weight:700;padding:9px 14px;border-radius:999px;cursor:pointer;min-height:40px}
+.chip:hover{border-color:var(--black)}
+.chip[aria-pressed="true"]{background:var(--black);border-color:var(--black);color:#fff}
+.chip:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.donate-amount{position:relative}
+.donate-amount input{padding-left:58px;font-size:18px;font-weight:700}
+.donate-currency{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-weight:700;color:var(--gold-deep);font-size:15px;pointer-events:none}
+.donate-submit{width:100%;justify-content:center;margin-top:16px}
+.donate-feedback{font-size:14px;margin:8px 0 0;min-height:0}
+.donate-feedback.is-error{color:#b00020}
+.donate-feedback.is-ok{color:#1f7a4a}
+.donate-banner{padding:16px 18px;border:1px solid #e0d6bf;background:#fbf6ea;color:#2a2a2a;font-size:15px;line-height:1.6;margin:0 0 18px;border-radius:4px}
+.donate-banner.is-ok{background:#f2fbf5;border-color:#bfe3cf;color:#1f5e3a}
+.donate-banner.is-error{background:#fdf1f2;border-color:#f0c4c9;color:#8a1b2b}
+.donation-summary{font-size:14px;font-weight:700;color:#1d1d1d;margin:18px 0 6px}
+.orders-wrap{overflow-x:auto}
