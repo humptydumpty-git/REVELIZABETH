@@ -59,8 +59,8 @@ supabase secrets set SITE_URL=https://reveliz.vercel.app --project-ref ftctolpxk
 
 In the **Paystack dashboard → Settings → Webhooks**, **add** this URL as an
 additional webhook endpoint (do **not** replace the existing subscription
-webhook — both can receive events; `book-store` only acts on `charge.success`
-events whose reference starts with `bk_`, so it ignores subscription traffic):
+webhook — both can receive events. `book-store` only acts on `charge.success`
+events whose reference matches a book order; any other event is ignored):
 
 ```
 https://ftctolpxkxdkhqdhgxov.supabase.co/functions/v1/book-store
