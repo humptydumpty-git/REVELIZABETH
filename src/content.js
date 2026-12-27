@@ -723,6 +723,17 @@ if (giveGrid) {
     return /^https?:/i.test(value) ? value : `https://${value}`;
   };
   let anyLive = Boolean(document.querySelector('#donate-form'));
+  // Paystack Payment Page (paystack.shop / paystack.com link from site-config.js).
+  const payPage = document.querySelector('.donate-page');
+  if (payPage && giving.paystackUrl) {
+    payPage.href = makeHref('paystack', giving.paystackUrl);
+    payPage.target = '_blank';
+    payPage.rel = 'noopener';
+    payPage.setAttribute('aria-label', 'Open our Paystack giving page — opens in a new tab');
+    anyLive = true;
+  } else if (payPage) {
+    payPage.hidden = true;
+  }
   Object.entries(sources).forEach(([key, source]) => {
     const card = document.querySelector(`.give-card[data-give="${key}"]`);
     if (!card) return;

@@ -19,7 +19,7 @@ window.MINISTRY_SITE = {
     // forms work:  'https://paystack.shop/pay/your-slug'
     //              'https://paystack.com/pay/your-slug'
     // Leave it empty and the Give page shows a graceful "details coming" state.
-    paystackUrl: '',
+    paystackUrl: 'https://paystack.shop/pay/o3q5ozyi70',
     // Optional: the currency shown in the Paystack card label (default GHS).
     paystackCurrency: 'GHS',
     // Cash App cashtag, e.g. '$ElizabethOfosu'  (include the $)
