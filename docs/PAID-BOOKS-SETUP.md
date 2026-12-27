@@ -28,34 +28,42 @@ via each book's `amazon_url` ("Also on Amazon"); Amazon handles payment + delive
 
 ## 1. Apply the database migration
 
-Run `supabase/009_paid_books.sql` against the ministry project (SQL editor, or
-`supabase db push` / `supabase migration up`). It creates the private bucket, the
-`ministry_paid_books`, `ministry_book_orders` and `ministry_book_downloads`
-tables, RLS policies, and storage policies.
+> **Status: DONE.** `supabase/009_paid_books.sql` was applied (migration name
+> `paid_books`) to project `ftctolpxkxdkhqdhgxov`. It created the private bucket
+> `ministry-paid-books`, the `ministry_paid_books`, `ministry_book_orders` and
+> `ministry_book_downloads` tables, RLS policies, and storage policies.
+
+To re-run manually, execute `supabase/009_paid_books.sql` in the Supabase SQL
+editor (or `supabase db push`).
 
 ## 2. Set secrets
 
-```sh
-supabase secrets set PAYSTACK_SECRET_KEY=sk_live_xxx --project-ref <ref>
-supabase secrets set SITE_URL=https://reveliz.vercel.app --project-ref <ref>
-```
+> **Status: DONE.** `PAYSTACK_SECRET_KEY` already existed as a project secret.
+> `SITE_URL=https://reveliz.vercel.app` was set. `SUPABASE_URL` and
+> `SUPABASE_SERVICE_ROLE_KEY` are injected automatically into edge functions.
 
-`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are injected automatically into
-edge functions.
+To set manually:
+
+```sh
+supabase secrets set SITE_URL=https://reveliz.vercel.app --project-ref ftctolpxkxdkhqdhgxov
+```
 
 ## 3. Deploy the edge functions
 
-```sh
-supabase functions deploy book-store --no-verify-jwt --project-ref <ref>
-supabase functions deploy book-download --no-verify-jwt --project-ref <ref>
+> **Status: DONE.** Both functions are deployed and `ACTIVE` with
+> `verify_jwt=false`:
+> - `book-store`  → `https://ftctolpxkxdkhqdhgxov.supabase.co/functions/v1/book-store`
+> - `book-download` → `https://ftctolpxkxdkhqdhgxov.supabase.co/functions/v1/book-download`
+
+## 4. Point Paystack at the webhook  ⚠️ MANUAL STEP — dashboard only
+
+In the **Paystack dashboard → Settings → Webhooks**, **add** this URL as an
+additional webhook endpoint (do **not** replace the existing subscription
+webhook — both can receive events; `book-store` only acts on `charge.success`
+events whose reference starts with `bk_`, so it ignores subscription traffic):
+
 ```
-
-## 4. Point Paystack at the webhook
-
-In the Paystack dashboard → Settings → Webhooks, add:
-
-```
-https://<project-ref>.supabase.co/functions/v1/book-store
+https://ftctolpxkxdkhqdhgxov.supabase.co/functions/v1/book-store
 ```
 
 Paystack signs webhooks with your **secret key**, which the function already uses

@@ -7,7 +7,6 @@
 // Invoked directly (no CORS needed): GET /functions/v1/book-download?token=...
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { PDFDocument, StandardFonts, rgb, degrees } from 'https://esm.sh/pdf-lib@1.17.1';
 
 function serviceClient() {
   return createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
@@ -21,7 +20,10 @@ async function sha256Hex(text: string): Promise<string> {
 }
 
 // Overlay a faint, diagonal watermark (email • order • date) on every page.
+// pdf-lib is imported lazily so the function still serves the file even if the
+// CDN is momentarily unreachable — watermarking just degrades in that case.
 async function watermarkPdf(bytes: Uint8Array, text: string): Promise<Uint8Array> {
+  const { PDFDocument, StandardFonts, rgb, degrees } = await import('https://esm.sh/pdf-lib@1.17.1');
   const pdf = await PDFDocument.load(bytes);
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const pages = pdf.getPages();

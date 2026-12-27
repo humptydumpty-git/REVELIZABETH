@@ -28,7 +28,7 @@ const ALLOWED_ORIGINS = [
 ];
 
 function cors(origin: string | null) {
-  const allowed = origin && (ALLOWED_ORIGINS.includes(origin) || /^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(origin));
+  const allowed = origin && (ALLOWED_ORIGINS.includes(origin) || origin.endsWith('.vercel.app'));
   return {
     'Access-Control-Allow-Origin': allowed ? origin! : ALLOWED_ORIGINS[0],
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -81,7 +81,7 @@ async function mintToken(admin: ReturnType<typeof serviceClient>, orderId: strin
 }
 
 function downloadUrl(token: string): string {
-  const base = (Deno.env.get('SUPABASE_URL') || '').replace(/\/$/, '');
+  const base = (Deno.env.get('SUPABASE_URL') || '').replace(/[/]+$/, '');
   return `${base}/functions/v1/book-download?token=${token}`;
 }
 
@@ -172,7 +172,7 @@ Deno.serve(async (request: Request) => {
     const name = String(payload.name || '').trim();
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(bookId))
       return json({ error: 'invalid-book' }, 400, origin);
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
+    if (!(email.includes('@') && email.includes('.') && email === email.trim() && !email.includes(' ')))
       return json({ error: 'invalid-email' }, 400, origin);
 
     const admin = serviceClient();
@@ -200,8 +200,13 @@ Deno.serve(async (request: Request) => {
     const reference = `bk_${order.id}`;
     await admin.from('ministry_book_orders').update({ reference }).eq('id', order.id);
 
-    const siteUrl = (Deno.env.get('SITE_URL') || 'https://reveliz.vercel.app').replace(/\/$/, '');
-    const callback = `${siteUrl}/books.html?paid=${reference}`;
+    // Build the return URL from the caller's origin so it works on both the
+    // preview and production domains; SITE_URL is only a fallback.
+    const reqOrigin = request.headers.get('origin');
+    const base = (reqOrigin && reqOrigin.toLowerCase().startsWith('https://'))
+      ? reqOrigin.replace(/[/]+$/, '')
+      : (Deno.env.get('SITE_URL') || 'https://reveliz.vercel.app').replace(/[/]+$/, '');
+    const callback = `${base}/books.html?paid=${reference}`;
     const psRes = await fetch(`${PAYSTACK_API}/transaction/initialize`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${Deno.env.get('PAYSTACK_SECRET_KEY')}`, 'Content-Type': 'application/json' },
