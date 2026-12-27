@@ -153,6 +153,24 @@ Deno.serve(async (request: Request) => {
             })
             .eq('id', order.id);
         }
+        // Donations (dn_...) share this webhook; confirm them here too.
+        if (!order && reference.startsWith('dn_')) {
+          const { data: donation } = await admin
+            .from('ministry_donations')
+            .select('id, status, amount_kobo')
+            .eq('reference', reference)
+            .maybeSingle();
+          if (donation && donation.status !== 'paid') {
+            const amountOk = d.amount == null || d.amount === donation.amount_kobo;
+            await admin.from('ministry_donations')
+              .update({
+                status: amountOk ? 'paid' : 'failed',
+                paystack_transaction_id: String(d.id ?? ''),
+                paid_at: new Date().toISOString()
+              })
+              .eq('id', donation.id);
+          }
+        }
       }
     }
     return new Response('ok', { status: 200 });
@@ -222,7 +240,11 @@ Deno.serve(async (request: Request) => {
         currency: book.currency,
         reference,
         callback_url: callback,
-        metadata: { book_id: book.id, book_title: book.title }
+        metadata: {
+          book_id: book.id,
+          book_title: book.title,
+          custom_fields: [{ display_name: 'Ministry', variable_name: 'ministry', value: 'Rev. Dr. Elizabeth Ofosu Ministries' }]
+        }
       })
     });
     const ps = await psRes.json();

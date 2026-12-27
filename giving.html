@@ -50,11 +50,27 @@
 <article class="give-card give-card--feature" data-give="paystack">
 <div class="give-icon" aria-hidden="true">P</div>
 <p class="give-tag">Ghana · GHS · Card, bank transfer &amp; mobile money</p>
-<h3>Paystack</h3>
-<p>Give securely in Ghana cedis (GHS) by card, bank transfer or mobile money — MTN MoMo, Telecel Cash, AirtelTigo and more. Paystack is Africa’s trusted payment platform, and your card details never touch this website.</p>
-<p class="give-handle" data-handle hidden></p>
-<a class="button" href="contact.html" data-link="paystack" data-label="Give with Paystack">Give with Paystack <span>↗</span></a>
-<p class="give-hint" id="paystack-hint">Paystack giving opens here as soon as the ministry’s secure link is published. Until then, <a href="contact.html">write to the ministry</a> and we will share the details directly.</p>
+<h3>Give any amount</h3>
+<p>Choose the amount you wish to give in Ghana cedis (GHS). Pay securely by card, bank transfer or mobile money (MTN MoMo, Telecel Cash, AirtelTigo and more) through Paystack. Your card details never touch this website.</p>
+<form id="donate-form" class="donate-form" novalidate>
+<div class="donate-chips" role="group" aria-label="Quick amounts">
+<button type="button" class="chip" data-amount="20">GHS 20</button>
+<button type="button" class="chip" data-amount="50">GHS 50</button>
+<button type="button" class="chip" data-amount="100">GHS 100</button>
+<button type="button" class="chip" data-amount="200">GHS 200</button>
+</div>
+<label for="donate-amount">Amount (GHS)</label>
+<div class="donate-amount">
+<span class="donate-currency" aria-hidden="true">GH₵</span>
+<input id="donate-amount" type="number" min="1" max="100000" step="0.01" inputmode="decimal" placeholder="Enter any amount" required>
+</div>
+<label for="donate-name">Your name <span class="opt">optional</span></label>
+<input id="donate-name" type="text" maxlength="120" autocomplete="name">
+<label for="donate-email">Email for your receipt</label>
+<input id="donate-email" type="email" maxlength="254" autocomplete="email" required>
+<button class="button donate-submit" type="submit" id="donate-submit">Give with Paystack <span>↗</span></button>
+<p class="donate-feedback" id="donate-feedback" role="status" aria-live="polite"></p>
+</form>
 </article>
 </div>
 
