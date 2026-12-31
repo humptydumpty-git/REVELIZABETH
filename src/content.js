@@ -314,6 +314,36 @@ if (readerHeader) {
       if (crumb) crumb.textContent = item.title;
       const description = $('meta[name="description"]');
       if (description) description.setAttribute('content', item.excerpt || item.title);
+      // Share previews: point social tags and the canonical URL at this piece.
+      const shareTitle = `${item.title} | ${site.ministryName || 'Rev. Dr. Elizabeth Ofosu Ministries'}`;
+      const shareDesc = item.excerpt || item.title;
+      const setMeta = (selector, value) => { const el = $(selector); if (el && value) el.setAttribute('content', value); };
+      setMeta('meta[property="og:title"]', shareTitle);
+      setMeta('meta[property="og:description"]', shareDesc);
+      setMeta('meta[name="twitter:title"]', shareTitle);
+      setMeta('meta[name="twitter:description"]', shareDesc);
+      if (item.coverPath) {
+        const coverUrl = /^https?:\/\//.test(item.coverPath)
+          ? item.coverPath : new URL(item.coverPath, window.location.href).href;
+        setMeta('meta[property="og:image"]', coverUrl);
+        setMeta('meta[name="twitter:image"]', coverUrl);
+      }
+      if (slug) {
+        let canonical = $('link[rel="canonical"]');
+        if (!canonical) {
+          canonical = document.createElement('link');
+          canonical.setAttribute('rel', 'canonical');
+          document.head.appendChild(canonical);
+        }
+        canonical.setAttribute('href', `${window.location.origin}/article?slug=${encodeURIComponent(slug)}`);
+        let ogUrl = $('meta[property="og:url"]');
+        if (!ogUrl) {
+          ogUrl = document.createElement('meta');
+          ogUrl.setAttribute('property', 'og:url');
+          document.head.appendChild(ogUrl);
+        }
+        ogUrl.setAttribute('content', canonical.getAttribute('href'));
+      }
 
       if (item.coverPath) {
         const cover = $('#reader-cover');

@@ -10,6 +10,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 SITE = 'Rev. Dr. Elizabeth Ofosu Ministries'
+SITE_URL = 'https://reveliz.vercel.app'
+SHARE_IMAGE = SITE_URL + '/public/images/social-share.jpg'
+# Clean (rewrite) URL per page key, used for canonical + og:url. The article
+# reader passes path='' because each article has its own ?slug= address,
+# which src/content.js fills in once the piece is loaded.
+PAGE_PATHS = {
+    'home': '/', 'articles': '/articles', 'studies': '/studies',
+    'teachings': '/teachings', 'videos': '/videos', 'testimonies': '/testimonies',
+    'books': '/books', 'giving': '/give', 'about': '/about',
+    'author': '/author', 'contact': '/contact',
+}
 EMAIL = 'revdrelizabethamaofosuministries@gmail.com'
 WHATSAPP = 'https://wa.me/12672492295'
 DESC = ('Biblical teaching, theological studies, Bible studies, Christian living and prayer '
@@ -35,7 +46,12 @@ ABOUT_LINKS = [
 WHATSAPP_SVG = ('<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.06 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.42-.07-.12-.27-.2-.57-.35z"/><path d="M12.04 2.02c-5.5 0-9.96 4.46-9.96 9.96 0 1.76.46 3.48 1.34 5L2 22l5.14-1.35a9.94 9.94 0 0 0 4.9 1.28h.01c5.5 0 9.96-4.46 9.96-9.96 0-2.66-1.04-5.16-2.92-7.04a9.9 9.9 0 0 0-7.05-2.91zm0 18.15h-.01a8.24 8.24 0 0 1-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.22 8.22 0 0 1-1.26-4.39c0-4.56 3.71-8.27 8.27-8.27 2.21 0 4.28.86 5.84 2.42a8.21 8.21 0 0 1 2.42 5.85c0 4.56-3.71 8.25-8.27 8.25z"/></svg>')
 
 
-def head(title: str, description: str, page: str, canonical: str = '', extra: str = '') -> str:
+def head(title: str, description: str, page: str, canonical: str = '', extra: str = '', path=None) -> str:
+    if path is None:
+        path = PAGE_PATHS.get(page, '')
+    page_url = SITE_URL + path if path else ''
+    canonical_tag = f'<link rel="canonical" href="{page_url}">\n' if page_url else ''
+    og_url_tag = f'<meta property="og:url" content="{page_url}">\n' if page_url else ''
     return f'''<!doctype html>
 <html lang="en">
 <head>
@@ -44,7 +60,7 @@ def head(title: str, description: str, page: str, canonical: str = '', extra: st
 <meta name="theme-color" content="#000000">
 <meta name="description" content="{description}">
 <title>{title} | {SITE}</title>
-<link rel="manifest" href="manifest.webmanifest">
+{canonical_tag}<link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="public/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -52,7 +68,14 @@ def head(title: str, description: str, page: str, canonical: str = '', extra: st
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{description}">
 <meta property="og:type" content="website">
+{og_url_tag}<meta property="og:image" content="{SHARE_IMAGE}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Rev. Dr. Elizabeth Ofosu Ministries — Touching Lives Through Christ">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{title} | {SITE}">
+<meta name="twitter:description" content="{description}">
+<meta name="twitter:image" content="{SHARE_IMAGE}">
 <link rel="stylesheet" href="styles.css">
 <script src="public/config.js" defer></script>
 <script src="public/site-config.js" defer></script>
@@ -96,7 +119,7 @@ def header(active: str) -> str:
 '''
 
 
-def footer() -> str:
+def footer(before_close: str = '') -> str:
     return f'''<footer>
 <div class="wrap footer-grid">
 <div>
@@ -139,7 +162,7 @@ def footer() -> str:
 <div class="wrap footer-bottom"><span>© <span id="year"></span> {SITE}. All rights reserved.</span><span>Touching lives through Christ. <b>✦</b></span></div>
 </footer>
 <a class="whatsapp" href="{WHATSAPP}" target="_blank" rel="noopener" aria-label="Chat with the ministry on WhatsApp">{WHATSAPP_SVG}<span>WhatsApp</span></a>
-</body>
+{before_close}</body>
 </html>
 '''
 
@@ -370,10 +393,47 @@ studies = head('Bible Studies', 'Structured Bible studies and biblical teachings
 write('studies.html', studies)
 
 # --------------------------------------------------------------------------
+PDF_SCRIPT = r'''<script>
+document.getElementById('pdf-download').addEventListener('click', async () => {
+  const header = document.getElementById('reader-header');
+  const body = document.getElementById('article-body');
+  const titleEl = header?.querySelector('h1');
+  const title = titleEl ? titleEl.textContent.trim() : 'Teaching';
+  const container = document.createElement('div');
+  container.style.padding = '24px';
+  container.style.background = '#fff';
+  container.style.color = '#111';
+  container.style.fontFamily = 'Georgia, serif';
+  container.style.maxWidth = '700px';
+  if (header) container.appendChild(header.cloneNode(true));
+  const hr = document.createElement('hr');
+  hr.style.margin = '16px 0';
+  container.appendChild(hr);
+  if (body) container.appendChild(body.cloneNode(true));
+  document.body.appendChild(container);
+  try {
+    const canvas = await html2canvas(container, { scale: 2 });
+    const img = canvas.toDataURL('image/png');
+    const { jsPDF } = window.jspdf || {};
+    if (!jsPDF) { alert('PDF library not loaded'); return; }
+    const pdf = new jsPDF('p', 'mm', 'a4');
+    const pageW = pdf.internal.pageSize.getWidth();
+    const pageH = pdf.internal.pageSize.getHeight();
+    const imgW = pageW - 20;
+    const imgH = (canvas.height * imgW) / canvas.width;
+    let y = 10;
+    pdf.addImage(img, 'PNG', 10, y, imgW, Math.min(imgH, pageH - 20));
+    pdf.save((title.replace(/[^\w\s-]/g, '').trim() || 'Teaching') + '.pdf');
+  } catch (e) { console.error(e); alert('Could not generate PDF'); }
+  finally { container.remove(); }
+});
+</script>
+'''
+
 # ARTICLE READER (single page)
 # --------------------------------------------------------------------------
-reader = head('Article', 'Read a full article from Rev. Dr. Elizabeth Ofosu Ministries.', 'articles',
-              extra='<script src="public/js/content.js" defer></script>\n') + header('articles') + f'''
+reader = head('Article', 'Read a full article from Rev. Dr. Elizabeth Ofosu Ministries.', 'articles', path='',
+              extra='<script src="public/js/content.js" defer></script>\n<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>\n<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>\n') + header('articles') + f'''
 <main id="main">
 <article id="reader" class="reader">
 <section class="reader-hero">
@@ -394,6 +454,7 @@ reader = head('Article', 'Read a full article from Rev. Dr. Elizabeth Ofosu Mini
 <img src="public/images/author-portrait.jpg" alt="" width="640" height="800" loading="lazy">
 <span><strong>Rev. Dr. Elizabeth Ofosu</strong><small>Founder &amp; Teacher of the Word</small></span>
 </div>
+<button class="text-link" type="button" id="pdf-download" style="margin-right:10px">DOWNLOAD PDF <span>↓</span></button>
 <button class="text-link" type="button" id="copy-link">SHARE THIS ARTICLE <span>⧉</span></button>
 </div>
 <div class="reader-cta" id="reader-cta" hidden>
@@ -409,7 +470,7 @@ reader = head('Article', 'Read a full article from Rev. Dr. Elizabeth Ofosu Mini
 </section>
 </article>
 </main>
-''' + footer()
+''' + footer(PDF_SCRIPT + '\n')
 write('article.html', reader)
 
 # --------------------------------------------------------------------------
@@ -511,9 +572,11 @@ books = head('Books', 'Free ebooks and upcoming books from Rev. Dr. Elizabeth Of
 <div class="book-empty">Loading the library…</div>
 </div>
 <div class="paid-books">
-<p class="eyebrow"><span></span> COMING SOON</p>
-<h2>Published <em>books.</em></h2>
-<p>New books are being prepared for release. Check back soon — or <a href="contact.html" style="text-decoration:underline;color:var(--black)">join the mailing list</a> to be notified when they are available.</p>
+<p class="eyebrow"><span></span> PUBLISHED BOOKS</p>
+		<h2>Published <em>books.</em></h2>
+		<p>Buy a book and download it instantly and securely. Every copy is paid for and personally watermarked for your use.</p>
+		<div id="paid-books" class="book-grid" aria-live="polite"></div>
+		<div id="book-receipt" class="book-receipt" hidden></div>
 </div>
 </div>
 </section>
@@ -711,11 +774,29 @@ giving = head('Give & Partner', 'Give securely in Ghana cedis through Paystack (
 <article class="give-card give-card--feature" data-give="paystack">
 <div class="give-icon" aria-hidden="true">P</div>
 <p class="give-tag">Ghana · GHS · Card, bank transfer &amp; mobile money</p>
-<h3>Paystack</h3>
-<p>Give securely in Ghana cedis (GHS) by card, bank transfer or mobile money — MTN MoMo, Telecel Cash, AirtelTigo and more. Paystack is Africa’s trusted payment platform, and your card details never touch this website.</p>
-<p class="give-handle" data-handle hidden></p>
-<a class="button" href="contact.html" data-link="paystack" data-label="Give with Paystack">Give with Paystack <span>↗</span></a>
-<p class="give-hint" id="paystack-hint">Paystack giving opens here as soon as the ministry’s secure link is published. Until then, <a href="contact.html">write to the ministry</a> and we will share the details directly.</p>
+<h3>Give any amount</h3>
+<p>Choose the amount you wish to give in Ghana cedis (GHS). Pay securely by card, bank transfer or mobile money (MTN MoMo, Telecel Cash, AirtelTigo and more) through Paystack. Your card details never touch this website.</p>
+<form id="donate-form" class="donate-form" novalidate>
+<div class="donate-chips" role="group" aria-label="Quick amounts">
+<button type="button" class="chip" data-amount="20">GHS 20</button>
+<button type="button" class="chip" data-amount="50">GHS 50</button>
+<button type="button" class="chip" data-amount="100">GHS 100</button>
+<button type="button" class="chip" data-amount="200">GHS 200</button>
+</div>
+<label for="donate-amount">Amount (GHS)</label>
+<div class="donate-amount">
+<span class="donate-currency" aria-hidden="true">GH₵</span>
+<input id="donate-amount" type="number" min="1" max="100000" step="0.01" inputmode="decimal" placeholder="Enter any amount" required>
+</div>
+<label for="donate-name">Your name <span class="opt">optional</span></label>
+<input id="donate-name" type="text" maxlength="120" autocomplete="name">
+<label for="donate-email">Email for your receipt</label>
+<input id="donate-email" type="email" maxlength="254" autocomplete="email" required>
+<button class="button donate-submit" type="submit" id="donate-submit">Give with Paystack <span>↗</span></button>
+<p class="donate-feedback" id="donate-feedback" role="status" aria-live="polite"></p>
+</form>
+<p class="donate-or">or give on our Paystack Payment Page</p>
+<a class="button ghost donate-page" href="contact.html" data-link="paystack" data-label="Open our Paystack giving page">Open our Paystack giving page <span>↗</span></a>
 </article>
 </div>
 

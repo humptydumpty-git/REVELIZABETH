@@ -6,6 +6,7 @@
     { "source": "/articles", "destination": "/articles.html" },
     { "source": "/studies", "destination": "/studies.html" },
     { "source": "/videos", "destination": "/videos.html" },
+    { "source": "/teachings", "destination": "/teachings.html" },
     { "source": "/give", "destination": "/giving.html" },
     { "source": "/author", "destination": "/author.html" },
     { "source": "/about", "destination": "/about.html" },

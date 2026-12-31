@@ -23,9 +23,9 @@ window.MINISTRY_SITE = {
     // Optional: the currency shown in the Paystack card label (default GHS).
     paystackCurrency: 'GHS',
     // Cash App cashtag, e.g. '$ElizabethOfosu'  (include the $)
-    cashAppTag: '',
+    cashAppTag: '$ElizabethAmaOfosu',
     // PayPal.me link or PayPal donate link, e.g. 'https://paypal.me/yourname'
-    paypalUrl: ''
+    paypalUrl: 'https://paypal.me/auntieamalizzie'
   },
 
   // VIDEO TEACHINGS — optional YouTube channel link shown on the video page.

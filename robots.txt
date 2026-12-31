@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /admin-preview.html
+Disallow: /admin
+
+Sitemap: https://reveliz.vercel.app/sitemap.xml

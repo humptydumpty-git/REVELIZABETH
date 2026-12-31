@@ -365,9 +365,9 @@ $('#content-type').addEventListener('change', event => {
 $('#cover-file').addEventListener('change', event => {
   const file = event.target.files[0];
   if (!file) return;
-  const ok = ['image/jpeg', 'image/png', 'image/webp'].includes(file.type) && file.size > 0 && file.size <= 5 * 1024 * 1024;
+  const ok = COVER_TYPES.includes(file.type) && file.size > 0 && file.size <= COVER_LIMIT;
   if (!ok) {
-    $('#cover-status').textContent = 'Choose a JPG, PNG or WebP image no larger than 5 MB.';
+    $('#cover-status').textContent = COVER_HINT;
     event.target.value = '';
     return;
   }
@@ -386,6 +386,19 @@ $('#cover-remove').addEventListener('click', () => {
   renderCoverPreview('');
   dirty = true;
 });
+
+const COVER_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const COVER_LIMIT = 10 * 1024 * 1024;
+const COVER_HINT = 'Choose a JPG, PNG or WebP cover no larger than 10 MB. iPhone photos must be exported as JPG first (HEIC will not work).';
+
+function friendlyUploadError(err) {
+  const m = String((err && err.message) || '');
+  if (/row level security|not authorized|permission|403/i.test(m)) return 'The upload was refused — please sign out, sign back in, and try again.';
+  if (/exceeded.*size|payload too large|413|too large/i.test(m)) return 'That file is too large. Please choose a smaller file.';
+  if (/mime|not supported|invalid.*type/i.test(m)) return 'That file type is not supported here. Covers need JPG, PNG or WebP; ebooks need PDF or EPUB.';
+  if (/duplicate|already exists/i.test(m)) return 'That file already exists. Please try again.';
+  return 'Please try again. If it keeps failing, try a smaller file or contact the person who manages the website.';
+}
 
 async function uploadCover(file) {
   const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
@@ -849,7 +862,7 @@ async function loadAdminBooks() {
           remove.disabled = false;
         }
       });
-      actions.append(link, remove);
+      actions.append(link, makeCoverChanger(book, 'ministry_free_books', loadAdminBooks), remove);
       body.append(actions);
       card.append(body);
       container.append(card);
@@ -886,8 +899,8 @@ function resetBookCoverPreview() {
 if (bookCoverInput) bookCoverInput.addEventListener('change', event => {
   const file = event.target.files[0];
   if (!file) { resetBookCoverPreview(); return; }
-  if (!COVER_TYPES.includes(file.type) || file.size === 0 || file.size > 5 * 1024 * 1024) {
-    message('Choose a JPG, PNG or WebP cover no larger than 5 MB.', true);
+  if (!COVER_TYPES.includes(file.type) || file.size === 0 || file.size > COVER_LIMIT) {
+    message(COVER_HINT, true);
     event.target.value = '';
     resetBookCoverPreview();
     return;
@@ -910,8 +923,8 @@ $('#book-form').addEventListener('submit', async event => {
     message('Choose a non-empty PDF or EPUB no larger than 20 MB.', true);
     return;
   }
-  if (coverFile && (!COVER_TYPES.includes(coverFile.type) || coverFile.size > 5 * 1024 * 1024)) {
-    message('Choose a JPG, PNG or WebP cover no larger than 5 MB.', true);
+  if (coverFile && (!COVER_TYPES.includes(coverFile.type) || coverFile.size > COVER_LIMIT)) {
+    message(COVER_HINT, true);
     return;
   }
   const button = event.currentTarget.querySelector('button[type=submit]');
@@ -921,13 +934,14 @@ $('#book-form').addEventListener('submit', async event => {
   let uploaded = false;
   let coverPath = '';
   try {
+    if (coverFile) { message('Uploading cover…'); coverPath = await uploadCover(coverFile); }
+    message('Uploading ebook…');
     const { error: uploadError } = await supabase.storage.from('ministry-free-books').upload(path, file, {
       contentType: ext === 'pdf' ? 'application/pdf' : 'application/epub+zip',
       upsert: false
     });
     if (uploadError) throw uploadError;
     uploaded = true;
-    if (coverFile) coverPath = await uploadCover(coverFile);
     const { error } = await supabase.from('ministry_free_books').insert({ title, description, file_path: path, cover_path: coverPath });
     if (error) throw error;
     event.currentTarget.reset();
@@ -937,14 +951,14 @@ $('#book-form').addEventListener('submit', async event => {
   } catch (err) {
     if (uploaded) await supabase.storage.from('ministry-free-books').remove([path]);
     if (coverPath) await supabase.storage.from('ministry-covers').remove([coverPath]);
-    message(`Could not upload the ebook${err && err.message ? ` (${err.message})` : ''}. Please try again.`, true);
+    message(`Could not upload the ebook. ${friendlyUploadError(err)}`, true);
   } finally {
     button.disabled = false;
   }
 });
 
 /* ---------- paid books (Paystack) ---------- */
-const COVER_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
 const pbForm = $('#paidbook-form');
 const pbCoverInput = $('#pb-cover-file');
 
@@ -959,8 +973,8 @@ function resetPaidCoverPreview() {
 if (pbCoverInput) pbCoverInput.addEventListener('change', event => {
   const file = event.target.files[0];
   if (!file) { resetPaidCoverPreview(); return; }
-  if (!COVER_TYPES.includes(file.type) || file.size === 0 || file.size > 5 * 1024 * 1024) {
-    message('Choose a JPG, PNG or WebP cover no larger than 5 MB.', true);
+  if (!COVER_TYPES.includes(file.type) || file.size === 0 || file.size > COVER_LIMIT) {
+    message(COVER_HINT, true);
     event.target.value = '';
     resetPaidCoverPreview();
     return;
@@ -993,8 +1007,8 @@ if (pbForm) pbForm.addEventListener('submit', async (event) => {
     message('Choose a non-empty PDF or EPUB up to 100 MB.', true);
     return;
   }
-  if (coverFile && (!COVER_TYPES.includes(coverFile.type) || coverFile.size > 5 * 1024 * 1024)) {
-    message('Choose a JPG, PNG or WebP cover no larger than 5 MB.', true);
+  if (coverFile && (!COVER_TYPES.includes(coverFile.type) || coverFile.size > COVER_LIMIT)) {
+    message(COVER_HINT, true);
     return;
   }
   const button = event.currentTarget.querySelector('button[type=submit]');
@@ -1004,13 +1018,14 @@ if (pbForm) pbForm.addEventListener('submit', async (event) => {
   let uploaded = false;
   let coverPath = '';
   try {
+    if (coverFile) { message('Uploading cover…'); coverPath = await uploadCover(coverFile); }
+    message('Uploading book file…');
     const { error: upErr } = await supabase.storage.from('ministry-paid-books').upload(path, file, {
       contentType: ext === 'pdf' ? 'application/pdf' : 'application/epub+zip',
       upsert: false
     });
     if (upErr) throw upErr;
     uploaded = true;
-    if (coverFile) coverPath = await uploadCover(coverFile);
     const { error } = await supabase.from('ministry_paid_books').insert({
       title, author, description, price_kobo: price, currency, file_path: path, amazon_url: amazon, cover_path: coverPath, is_active: active
     });
@@ -1022,7 +1037,7 @@ if (pbForm) pbForm.addEventListener('submit', async (event) => {
   } catch (err) {
     if (uploaded) await supabase.storage.from('ministry-paid-books').remove([path]);
     if (coverPath) await supabase.storage.from('ministry-covers').remove([coverPath]);
-    message(`Could not add the paid book${err && err.message ? ` (${err.message})` : ''}. Please try again.`, true);
+    message(`Could not add the paid book. ${friendlyUploadError(err)}`, true);
   } finally {
     button.disabled = false;
   }
@@ -1044,6 +1059,42 @@ function makeCoverBlock(coverPath, label) {
     box.append(empty);
   }
   return box;
+}
+
+function makeCoverChanger(book, table, refresh) {
+  const label = document.createElement('label');
+  label.className = 'secondary-button cover-change-label';
+  label.textContent = book.cover_path ? 'Change cover' : 'Add cover';
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'image/jpeg,image/png,image/webp';
+  input.hidden = true;
+  label.append(input);
+  input.addEventListener('change', async () => {
+    const file = input.files[0];
+    input.value = '';
+    if (!file) return;
+    if (!COVER_TYPES.includes(file.type) || file.size === 0 || file.size > COVER_LIMIT) { message(COVER_HINT, true); return; }
+    const previous = book.cover_path || '';
+    let newPath = '';
+    label.style.pointerEvents = 'none';
+    label.style.opacity = '0.6';
+    try {
+      message('Uploading cover…');
+      newPath = await uploadCover(file);
+      const { error } = await supabase.from(table).update({ cover_path: newPath }).eq('id', book.id);
+      if (error) throw error;
+      if (previous && previous !== newPath) await supabase.storage.from('ministry-covers').remove([previous]);
+      message('Book cover updated.');
+      await refresh();
+    } catch (err) {
+      if (newPath) await supabase.storage.from('ministry-covers').remove([newPath]);
+      message(`Could not update the cover. ${friendlyUploadError(err)}`, true);
+      label.style.pointerEvents = '';
+      label.style.opacity = '';
+    }
+  });
+  return label;
 }
 
 async function loadAdminPaidBooks() {
@@ -1122,7 +1173,7 @@ async function loadAdminPaidBooks() {
           message('Paid book deleted.');
         } catch { message('Could not delete the book.', true); remove.disabled = false; }
       });
-      actions.append(toggle, remove);
+      actions.append(toggle, makeCoverChanger(book, 'ministry_paid_books', loadAdminPaidBooks), remove);
       body.append(actions);
       card.append(body);
       container.append(card);

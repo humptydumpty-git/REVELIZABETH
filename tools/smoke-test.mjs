@@ -305,6 +305,9 @@ function check(name, condition, detail = '') {
   check('a11y: single h1 per page', document.querySelectorAll('h1').length === 1);
   check('a11y: skip link present', Boolean(document.querySelector('.skip-link')));
   check('footer: links to giving + admin + email', ['giving.html', 'admin-preview.html', 'mailto:'].every(frag => document.querySelector('footer').innerHTML.includes(frag)));
+const homeHtml = fs.readFileSync('index.html', 'utf8');
+check('seo: home has og:image share tag + canonical', homeHtml.includes('property="og:image"') && homeHtml.includes('rel="canonical"') && homeHtml.includes('name="twitter:image"'));
+check('seo: robots.txt + sitemap.xml present', fs.existsSync('robots.txt') && fs.existsSync('sitemap.xml'));
 }
 
 const failed = checks.filter(c => !c.ok);
